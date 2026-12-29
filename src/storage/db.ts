@@ -40,7 +40,7 @@ export const getDayMeta = async (userId: string, day: DayKey) => (await db()).ge
 
 export async function setDayMeta(meta: DayMeta) { await (await db()).put('days', meta); notify() }
 
-export async function addEntry(userId: string, day: DayKey, data: EntryData, photo?: Omit<Photo, 'id' | 'userId'>) {
+export async function addEntry(userId: string, day: DayKey, data: EntryData, photo?: Omit<Photo, 'id' | 'userId'>, at?: string) {
   const now = new Date().toISOString()
   const id = randomHex(4)
   const d = await db()
@@ -50,7 +50,7 @@ export async function addEntry(userId: string, day: DayKey, data: EntryData, pho
     photoId = randomHex(8)
     await tx.objectStore('photos').put({ ...photo, id: photoId, userId })
   }
-  const entry = { ...data, ...(photoId ? { photoId } : {}), id, userId, day, createdAt: now, updatedAt: now } as Entry
+  const entry = { ...data, ...(photoId ? { photoId } : {}), id, userId, day, ...(at ? { at } : {}), createdAt: now, updatedAt: now } as Entry
   await tx.objectStore('entries').put(entry)
   await tx.done
   notify()

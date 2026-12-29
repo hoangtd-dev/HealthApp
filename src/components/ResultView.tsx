@@ -1,7 +1,47 @@
-import { CONFIDENCE_LABELS, FOOD_LABELS } from '../domain/labels'
+import { CONFIDENCE_LABELS, FOOD_LABELS, LEVEL_LABELS, LIFESTYLE_LABELS, NUTRIENT_LABELS } from '../domain/labels'
 import type { DayResult } from '../domain/types'
 import { Icon } from './Icon'
 import { Banner } from './ui'
+
+function Details({ details, meals }: { details: NonNullable<DayResult['analysis']['details']>; meals: DayResult['analysis']['meals'] }) {
+  const life = Object.entries(LIFESTYLE_LABELS).filter(([k]) => details.lifestyle[k as keyof typeof LIFESTYLE_LABELS])
+  return (
+    <>
+      {details.mealBreakdown.length > 0 && (
+        <div className="card">
+          <div className="card-head"><h2>Từng bữa</h2></div>
+          {details.mealBreakdown.map((b) => (
+            <p key={b.entryId}>
+              <strong>{meals.find((m) => m.entryId === b.entryId)?.description}</strong><br />
+              {b.kcal.min}–{b.kcal.max} kcal · đạm {b.proteinG.min}–{b.proteinG.max} g<br />
+              <span className="muted">{b.note}</span>
+            </p>
+          ))}
+        </div>
+      )}
+      {details.nutrients.length > 0 && (
+        <div className="card">
+          <div className="card-head"><h2>Chất cần để ý (ước tính)</h2></div>
+          {details.nutrients.map((n) => (
+            <p key={n.name}><strong>{NUTRIENT_LABELS[n.name]}</strong> <span className="pill">{LEVEL_LABELS[n.level]}</span><br /><span className="muted">{n.note}</span></p>
+          ))}
+        </div>
+      )}
+      {life.length > 0 && (
+        <div className="card">
+          <div className="card-head"><h2>Sinh hoạt</h2></div>
+          {life.map(([k, label]) => <p key={k}><strong>{label}</strong><br />{details.lifestyle[k as keyof typeof LIFESTYLE_LABELS]}</p>)}
+        </div>
+      )}
+      {details.focusNotes.length > 0 && (
+        <div className="card">
+          <div className="card-head"><h2>Điều bạn quan tâm</h2></div>
+          {details.focusNotes.map((f, i) => <p key={i}><strong>{f.topic}</strong><br />{f.text}</p>)}
+        </div>
+      )}
+    </>
+  )
+}
 
 export function ResultView({ result }: { result: DayResult }) {
   const a = result.analysis
@@ -49,6 +89,7 @@ export function ResultView({ result }: { result: DayResult }) {
         ))}
         <p className="muted">Nếu bạn bị dị ứng, hãy tự kiểm tra thành phần, kể cả nước chấm và gia vị.</p>
       </div>
+      {a.details && <Details details={a.details} meals={a.meals} />}
       {a.supplements.length > 0 && (
         <div className="card">
           <div className="card-head"><h2>Bổ sung (cân nhắc)</h2></div>

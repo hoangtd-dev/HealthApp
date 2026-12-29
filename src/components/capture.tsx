@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type ReactNode } from 'react'
+import { dayKey } from '../domain/day'
 import type { DayKey } from '../domain/types'
 import { addEntry, entriesFor } from '../storage/db'
 import { compressImage } from '../storage/image'
@@ -20,7 +21,9 @@ export function PhotoButton({ userId, day, camera, className, label, onDone, chi
       const target = day()
       const photos = (await entriesFor(userId, target)).filter((e) => e.kind === 'meal' && e.photoId).length
       if (photos >= MAX_PHOTOS) throw new Error(`Đã đủ ${MAX_PHOTOS} ảnh cho một ngày.`)
-      await addEntry(userId, target, { kind: 'meal', note: '' }, await compressImage(file))
+      const taken = new Date(file.lastModified)
+      const at = dayKey(taken) === target ? `${String(taken.getHours()).padStart(2, '0')}:${String(taken.getMinutes()).padStart(2, '0')}` : undefined
+      await addEntry(userId, target, { kind: 'meal', note: '' }, await compressImage(file), at)
       onDone?.()
     } catch (e) {
       const full = (e as Error).name === 'QuotaExceededError'

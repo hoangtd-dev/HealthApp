@@ -11,6 +11,16 @@ const range = (limit: number) =>
   z.object({ min: z.number().min(0).max(limit), max: z.number().min(0).max(limit) })
     .refine((r) => r.min <= r.max, 'min phải nhỏ hơn hoặc bằng max')
 
+const note = z.string().max(600).nullable()
+export const NUTRIENTS = ['duong', 'muoi', 'chat_beo_bao_hoa', 'chat_xo', 'canxi', 'sat', 'vitamin'] as const
+
+export const detailsSchema = z.object({
+  mealBreakdown: z.array(z.object({ entryId: z.string().min(1).max(40), kcal: range(5000), proteinG: range(300), note: text })).max(30),
+  nutrients: z.array(z.object({ name: z.enum(NUTRIENTS), level: z.enum(['thap', 'vua', 'cao']), note: text })).max(7),
+  lifestyle: z.object({ mealTiming: note, sleep: note, water: note, activity: note }),
+  focusNotes: z.array(z.object({ topic: z.string().min(1).max(80), text })).max(8),
+})
+
 export const analysisSchema = z.object({
   meals: z.array(z.object({
     entryId: z.string().min(1).max(40),
@@ -36,6 +46,7 @@ export const analysisSchema = z.object({
   })).max(30),
   eatingDisorderSignals: z.boolean(),
   seeProfessional: z.string().max(600).nullable(),
+  details: detailsSchema.optional(),
 })
 
 export const saveShape = {

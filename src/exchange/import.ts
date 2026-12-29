@@ -43,17 +43,23 @@ export async function buildResult(payload: SavePayload) {
   const previous = loadResults(user.id)[record.day]
   const entries = (await entriesFor(user.id, record.day)).filter((e) => record.entryIds.includes(e.id))
   // Món mới xuất lần này và món đã phân tích trước đó đều phải có trong kết quả.
-  const sent = [...(previous?.analysis.meals.map((m) => m.entryId) ?? []), ...entries.filter((e) => e.kind === 'meal').map((e) => e.id)]
+  const sent = [...new Set([...(previous?.analysis.meals.map((m) => m.entryId) ?? []), ...entries.filter((e) => e.kind === 'meal').map((e) => e.id)])]
   const meals = payload.analysis.meals.filter((m, i, all) => sent.includes(m.entryId) && all.findIndex((x) => x.entryId === m.entryId) === i)
   const missing = sent.filter((id) => !meals.some((m) => m.entryId === id))
   if (missing.length) throw new Error(`Kết quả bỏ sót ${missing.length} món. Hãy bảo Claude phân tích đủ các món.`)
 
   const loggedAll = (await getDayMeta(user.id, record.day))?.loggedAllMeals ?? false
   const completeness = loggedAll && payload.analysis.dayLooksComplete ? 'du' : 'chua_du'
-  const safe = applySafety({ ...payload.analysis, meals }, profile, completeness)
+  const details = payload.analysis.details && {
+    ...payload.analysis.details,
+    mealBreakdown: payload.analysis.details.mealBreakdown.filter((m) => sent.includes(m.entryId)),
+  }
+  const safe = applySafety({ ...payload.analysis, meals, details }, profile, completeness)
+  // Mục bị sửa sau khi xuất sẽ được giữ lại, nên chưa cộng vào lần này (tránh đếm hai lần).
+  const unchanged = entries.filter((e) => e.updatedAt <= record.createdAt)
 
   const totals: Totals = { ...(previous?.totals ?? { waterMl: 0, sleepHours: null, exerciseMin: 0 }) }
-  for (const e of entries) {
+  for (const e of unchanged) {
     if (e.kind === 'water') totals.waterMl += e.ml
     if (e.kind === 'exercise') totals.exerciseMin += e.minutes
     if (e.kind === 'sleep') totals.sleepHours = sleepHours(e.bedTime, e.wakeTime)
@@ -67,7 +73,7 @@ export async function buildResult(payload: SavePayload) {
     analysis: { ...safe.analysis, routine: applyRoutine(safe.analysis.routine, loadRoutine(user.id), addDays(record.day, 1)) },
     foodGroups: [...new Set(meals.flatMap((m) => m.foodGroups))] as FoodGroup[],
     totals,
-    log: [...(previous?.log ?? []), ...entries.map(activityLine).filter((l): l is string => !!l)],
+    log: [...(previous?.log ?? []), ...unchanged.map(activityLine).filter((l): l is string => !!l)],
     protectedReasons: safe.protectedReasons,
     warnings: safe.warnings,
   }

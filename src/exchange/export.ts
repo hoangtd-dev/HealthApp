@@ -1,4 +1,4 @@
-import { randomHex } from '../domain/day'
+import { entryTime, randomHex } from '../domain/day'
 import type { DayKey, Entry, ExportRecord } from '../domain/types'
 import { entriesFor, getDayMeta, getPhoto } from '../storage/db'
 import { loadExports, loadProfile, loadResults, loadRoutine, saveExports } from '../storage/local'
@@ -26,7 +26,7 @@ async function stamp(blob: Blob, label: string): Promise<Blob> {
 export async function prepareExport(userId: string, name: string, day: DayKey) {
   const profile = loadProfile(userId)
   if (!profile) throw new Error('Chưa có hồ sơ.')
-  const entries: Entry[] = await entriesFor(userId, day)
+  const entries: Entry[] = (await entriesFor(userId, day)).sort((a, b) => entryTime(a).localeCompare(entryTime(b)))
   const files: File[] = []
   for (const e of entries) {
     if (e.kind !== 'meal' || !e.photoId) continue

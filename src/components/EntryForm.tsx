@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { sleepHours, timeNow } from '../domain/day'
+import { dayKey, entryTime, formatDay, sleepHours, timeNow } from '../domain/day'
+import { lastDays } from '../domain/weekly'
 import { INTENSITY_LABELS, QUALITY_LABELS } from '../domain/labels'
-import type { Entry, EntryData } from '../domain/types'
+import type { DayKey, Entry, EntryData } from '../domain/types'
 import { Chips, Segmented, Sheet, Stepper, TimeField } from './ui'
 
 export type FormKind = Entry['kind']
@@ -10,8 +11,9 @@ const EXERCISES = ['Đi bộ', 'Chạy bộ', 'Đạp xe', 'Bơi', 'Yoga', 'Tậ
 const HABITS = ['Tắm', 'Đánh răng', 'Uống thuốc', 'Thiền', 'Đọc sách']
 const OTHER = 'Khác'
 
-export function EntryForm({ kind, initial, preset, onSave, onDelete, onClose }: {
-  kind: FormKind; initial?: Entry; preset?: string; onSave: (d: EntryData) => void; onDelete?: () => void; onClose: () => void
+export function EntryForm({ kind, initial, preset, day: initialDay, onSave, onDelete, onClose }: {
+  kind: FormKind; initial?: Entry; preset?: string; day: DayKey
+  onSave: (d: EntryData, when: { day: DayKey; at?: string }) => void; onDelete?: () => void; onClose: () => void
 }) {
   const v = (initial ?? {}) as Partial<Record<string, string | number>>
   const list = kind === 'habit' ? HABITS : EXERCISES
@@ -20,8 +22,12 @@ export function EntryForm({ kind, initial, preset, onSave, onDelete, onClose }: 
     note: String(v.note ?? ''), ml: String(v.ml ?? 250), bedTime: String(v.bedTime ?? '22:30'), wakeTime: String(v.wakeTime ?? '06:30'),
     quality: String(v.quality ?? 'thuong'), choice: list.includes(firstName) ? firstName : OTHER,
     custom: list.includes(firstName) ? '' : firstName, minutes: String(v.minutes ?? 30),
-    intensity: String(v.intensity ?? 'vua'), time: String(v.time ?? timeNow()),
+    intensity: String(v.intensity ?? 'vua'), time: initial ? entryTime(initial) : timeNow(),
   })
+  const [day, setDay] = useState(initialDay)
+  const [timeTouched, setTimeTouched] = useState(false)
+  const recent = lastDays(dayKey()).reverse()
+  const days = recent.includes(initialDay) ? recent : [...recent, initialDay]
   const set = (patch: Partial<typeof state>) => setState((s) => ({ ...s, ...patch }))
   const name = state.choice === OTHER ? state.custom.trim() : state.choice
   const hasPhoto = initial?.kind === 'meal' && !!initial.photoId
@@ -36,11 +42,13 @@ export function EntryForm({ kind, initial, preset, onSave, onDelete, onClose }: 
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!valid) return
-    if (kind === 'meal') onSave({ kind, note: state.note.trim(), photoId: initial?.kind === 'meal' ? initial.photoId : undefined })
-    else if (kind === 'water') onSave({ kind, ml: Number(state.ml) })
-    else if (kind === 'sleep') onSave({ kind, bedTime: state.bedTime, wakeTime: state.wakeTime, quality: state.quality as 'tot' })
-    else if (kind === 'habit') onSave({ kind, label: name, time: state.time })
-    else onSave({ kind, name, minutes: Number(state.minutes), intensity: state.intensity as 'vua' })
+    // Giữ nguyên giờ tự động nếu người dùng không đụng vào.
+    const when = { day, at: kind !== 'sleep' && (timeTouched || initial?.at) ? state.time : undefined }
+    if (kind === 'meal') onSave({ kind, note: state.note.trim(), photoId: initial?.kind === 'meal' ? initial.photoId : undefined }, when)
+    else if (kind === 'water') onSave({ kind, ml: Number(state.ml) }, when)
+    else if (kind === 'sleep') onSave({ kind, bedTime: state.bedTime, wakeTime: state.wakeTime, quality: state.quality as 'tot' }, when)
+    else if (kind === 'habit') onSave({ kind, label: name, time: state.time }, when)
+    else onSave({ kind, name, minutes: Number(state.minutes), intensity: state.intensity as 'vua' }, when)
   }
   const picker = (label: string) => <>
     <Chips label={label} value={state.choice} options={[...list, OTHER]} onChange={(choice) => set({ choice })} />
@@ -68,8 +76,12 @@ export function EntryForm({ kind, initial, preset, onSave, onDelete, onClose }: 
         </>}
         {kind === 'habit' && <>
           {picker('Việc')}
-          <div className="times"><TimeField label="Lúc" value={state.time} onChange={(time) => set({ time })} /></div>
         </>}
+        <span className="field-label">{kind === 'sleep' ? 'Thức dậy vào ngày' : 'Diễn ra lúc'}</span>
+        <div className="chips scroll" role="radiogroup" aria-label="Ngày">
+          {days.map((d) => <button type="button" role="radio" aria-checked={d === day} className="chip" key={d} onClick={() => setDay(d)}>{formatDay(d)}</button>)}
+        </div>
+        {kind !== 'sleep' && <div className="times"><TimeField label="Giờ" value={state.time} onChange={(time) => { setTimeTouched(true); set({ time }) }} /></div>}
         <button className="btn primary block" disabled={!valid}>Lưu</button>
         {onDelete && <button type="button" className="btn danger block" onClick={onDelete}>Xóa mục này</button>}
       </form>

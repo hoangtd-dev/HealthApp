@@ -57,13 +57,27 @@ export function applySafety(
     if (!findBlocked([f.title, ...f.ingredients].join(', '), avoid)) suggestions.push(f)
   }
 
+  let details = analysis.details
+  if (details) {
+    const ok = (s: string) => !findBlocked(s, avoid) && !(reasons.length && pushesDiet(s))
+    const keep = (s: string | null) => (s && ok(s) ? s : null)
+    const l = details.lifestyle
+    details = {
+      // Chế độ bảo vệ: không chia calo theo từng bữa.
+      mealBreakdown: reasons.length ? [] : details.mealBreakdown,
+      nutrients: details.nutrients.filter((n) => ok(n.note) && !(completeness === 'chua_du' && n.level === 'thap')),
+      lifestyle: { mealTiming: keep(l.mealTiming), sleep: keep(l.sleep), water: keep(l.water), activity: keep(l.activity) },
+      focusNotes: details.focusNotes.filter((f) => ok(f.text)),
+    }
+  }
+
   const seeProfessional = reasons.length
     ? 'Bạn nên trao đổi với bác sĩ hoặc chuyên gia dinh dưỡng. App không đặt mục tiêu giảm calo cho bạn.'
       + (analysis.seeProfessional ? ` ${analysis.seeProfessional}` : '')
     : analysis.seeProfessional
 
   return {
-    analysis: { ...analysis, improvements, suggestions, supplements, seeProfessional },
+    analysis: { ...analysis, improvements, suggestions, supplements, seeProfessional, details },
     protectedReasons: reasons,
     warnings,
   }

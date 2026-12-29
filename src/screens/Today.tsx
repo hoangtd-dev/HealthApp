@@ -6,7 +6,8 @@ import { EntryForm, type FormKind } from '../components/EntryForm'
 import { Icon, type IconName } from '../components/Icon'
 import { Photo } from '../components/Photo'
 import { ask, Banner, Switch } from '../components/ui'
-import { dayKey, formatDay, parseDay, sleepHours } from '../domain/day'
+import { dayKey, entryTime, formatDay, parseDay, sleepHours } from '../domain/day'
+import { lastDays } from '../domain/weekly'
 import { INTENSITY_LABELS, QUALITY_LABELS } from '../domain/labels'
 import type { Entry, EntryData } from '../domain/types'
 import { addEntry, allEntries, deleteEntries, getDayMeta, setDayMeta, updateEntry } from '../storage/db'
@@ -16,10 +17,10 @@ const ICONS: Record<FormKind, IconName> = { meal: 'pen', water: 'drop', sleep: '
 
 function describe(e: Entry): [string, string] {
   switch (e.kind) {
-    case 'water': return [`${e.ml} ml nước`, new Date(e.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })]
+    case 'water': return [`${e.ml} ml nước`, entryTime(e)]
     case 'sleep': return [`Ngủ ${sleepHours(e.bedTime, e.wakeTime)} giờ`, `${e.bedTime} – ${e.wakeTime}${e.quality ? `, ${QUALITY_LABELS[e.quality].toLowerCase()}` : ''}`]
-    case 'exercise': return [e.name, `${e.minutes} phút, ${INTENSITY_LABELS[e.intensity].toLowerCase()}`]
-    case 'habit': return [e.label, e.time]
+    case 'exercise': return [e.name, `${entryTime(e)} · ${e.minutes} phút, ${INTENSITY_LABELS[e.intensity].toLowerCase()}`]
+    case 'habit': return [e.label, entryTime(e)]
     default: return [e.note, '']
   }
 }
@@ -38,8 +39,8 @@ export function Today() {
   const { data, error: loadError } = useAsync(async () => {
     const all = await allEntries(uid)
     return {
-      entries: all.filter((e) => e.day === day).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-      pending: [...new Set(all.map((e) => e.day))].filter((d) => d !== today).sort(),
+      entries: all.filter((e) => e.day === day).sort((a, b) => entryTime(a).localeCompare(entryTime(b))),
+      pending: [...new Set(all.map((e) => e.day))],
       loggedAll: (await getDayMeta(uid, day))?.loggedAllMeals ?? false,
     }
   }, [uid, day])
@@ -56,10 +57,11 @@ export function Today() {
   const water = others.reduce((s, e) => s + (e.kind === 'water' ? e.ml : 0), 0)
   const analyzed = loadResults(uid)[day]
 
-  const save = (d: EntryData) => run(async () => {
-    if (form?.entry) await updateEntry({ ...form.entry, ...d } as Entry)
-    else await addEntry(uid, day, d)
+  const save = (d: EntryData, when: { day: string; at?: string }) => run(async () => {
+    if (form?.entry) await updateEntry({ ...form.entry, ...d, ...when } as Entry)
+    else await addEntry(uid, when.day, d, undefined, when.at)
     setForm(null)
+    setDay(when.day) // nhảy tới ngày vừa ghi để thấy mục đó
   })
   async function remove(id: string) {
     setForm(null)
@@ -73,22 +75,22 @@ export function Today() {
     <>
       <h1>{formatDay(day)}</h1>
       <p className="muted">{parseDay(day).toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-      {(data?.pending.length ?? 0) > 0 && (
-        <>
-          <p className="muted">Ngày chưa phân tích:</p>
-          <div className="chips scroll">
-            <button className="chip" aria-current={day === today} onClick={() => setDay(today)}>Hôm nay</button>
-            {data!.pending.map((d) => <button key={d} className="chip" aria-current={day === d} onClick={() => setDay(d)}>{formatDay(d)}</button>)}
-          </div>
-        </>
-      )}
+      <div className="chips scroll" role="group" aria-label="Chọn ngày">
+        {[...new Set([...lastDays(today).reverse(), ...(data?.pending ?? []).slice().sort().reverse()])].map((d) => (
+          <button key={d} className="chip" aria-current={day === d} onClick={() => setDay(d)}>
+            {formatDay(d)}{data?.pending.includes(d) && d !== today && <span className="dot" aria-label="chưa phân tích" />}
+          </button>
+        ))}
+      </div>
       {analyzed && <Banner>Ngày này đã có kết quả. Mục mới sẽ được tính khi bạn phân tích lại.</Banner>}
       {(error || loadError) && <Banner tone="error">{error || loadError}</Banner>}
 
       {meals.map((m) => m.kind === 'meal' && (
-        <div className="card meal" key={m.id}>
+        <div className={`card meal${m.photoId ? '' : ' no-photo'}`} key={m.id}>
           {m.photoId && <Photo id={m.photoId} />}
-          {m.photoId && <span className="time-tag">{new Date(m.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>}
+          <button className="time-btn" aria-label={`Đổi ngày giờ, đang là ${entryTime(m)}`} onClick={() => setForm({ kind: 'meal', entry: m })}>
+            <Icon name="clock" size={15} />{entryTime(m)}
+          </button>
           <div className="meal-note">
             <textarea className="input" rows={1} key={m.id + m.updatedAt} aria-label="Ghi chú món ăn" defaultValue={m.note} maxLength={500}
               placeholder="Món gì, ăn bao nhiêu?"
@@ -158,7 +160,7 @@ export function Today() {
           </button>
         </div>
       )}
-      {form && <EntryForm key={form.entry?.id ?? form.kind} kind={form.kind} initial={form.entry} preset={form.preset}
+      {form && <EntryForm key={form.entry?.id ?? form.kind} kind={form.kind} initial={form.entry} preset={form.preset} day={form.entry?.day ?? day}
         onSave={save} onDelete={form.entry ? () => void remove(form.entry!.id) : undefined} onClose={() => setForm(null)} />}
     </>
   )

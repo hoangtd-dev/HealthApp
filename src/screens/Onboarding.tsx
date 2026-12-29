@@ -40,6 +40,7 @@ function ProfileForm({ initial, name: initialName, wizard, onSave, firstStepExtr
     if (wizard && step < 2) { setStep(step + 1); window.scrollTo(0, 0); return }
     try {
       onSave(f.name.trim(), {
+        detail: initial?.detail,
         age: Number(f.age), sex: f.sex, heightCm: Number(f.heightCm), weightKg: Number(f.weightKg),
         activityLevel: f.activityLevel, goal: f.goal, allergies: f.allergies, dislikes: f.dislikes,
         conditions: f.conditions, medications: f.medications, pregnancy: f.sex === 'nu' ? f.pregnancy : 'khong',

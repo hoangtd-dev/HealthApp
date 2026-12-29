@@ -9,7 +9,20 @@ const dayKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const id = z.string().regex(/^[a-z0-9]{4,32}$/)
 const strings = z.array(z.string().max(200)).max(100)
 
+const short = z.string().max(100)
+const detail = z.object({
+  depth: z.enum(['gon', 'chi_tiet']), focus: strings, complaints: strings,
+  targetWeightKg: z.number().optional(), waistCm: z.number().optional(),
+  job: z.enum(['ngoi', 'dung', 'tay_chan', 'ca_dem']).optional(),
+  dietStyle: z.enum(['thuong', 'chay_trung_sua', 'thuan_chay', 'it_tinh_bot']).optional(),
+  mealSource: z.enum(['tu_nau', 'ket_hop', 'an_ngoai']).optional(), mealsPerDay: z.enum(['2', '3', '4']).optional(),
+  budget: z.enum(['tiet_kiem', 'vua', 'thoai_mai']).optional(), coffee: z.enum(['khong', 'mot', 'nhieu']).optional(),
+  alcohol: z.enum(['khong', 'thinh_thoang', 'thuong_xuyen']).optional(), smoking: z.enum(['khong', 'co']).optional(),
+  favorites: strings, supplements: strings, familyHistory: strings,
+  bloodPressure: short, bloodSugar: short, bloodLipid: short, note: z.string().max(1000),
+})
 const profile = z.object({
+  detail: detail.optional(),
   age: z.number().min(1).max(120), sex: z.enum(['nam', 'nu']), heightCm: z.number().min(50).max(250),
   weightKg: z.number().min(10).max(400), activityLevel: z.enum(['it', 'nhe', 'vua', 'nhieu']),
   goal: z.enum(['giu_can', 'giam_can', 'tang_can', 'an_lanh_manh']), allergies: strings, dislikes: strings,
@@ -36,7 +49,7 @@ const result = z.object({
   totals: z.object({ waterMl: z.number(), sleepHours: z.number().nullable(), exerciseMin: z.number() }),
   log: z.array(z.string()), protectedReasons: z.array(z.string()), warnings: z.array(z.string()),
 })
-const base = { id, userId: id, day: dayKey, createdAt: z.string(), updatedAt: z.string() }
+const base = { id, userId: id, day: dayKey, at: z.string().optional(), createdAt: z.string(), updatedAt: z.string() }
 const entry = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('meal'), photoId: id.optional(), note: z.string() }),
   z.object({ ...base, kind: z.literal('water'), ml: z.number() }),

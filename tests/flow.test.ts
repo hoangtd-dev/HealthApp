@@ -114,3 +114,48 @@ describe('sao lưu', () => {
     expect(() => parseBackup('{"app":"khac"}')).toThrow()
   })
 })
+
+describe('giờ tùy chỉnh và thông tin chuyên sâu', () => {
+  const detail = {
+    depth: 'chi_tiet' as const, focus: ['Giấc ngủ'], complaints: ['Táo bón'], targetWeightKg: 50, favorites: ['phở'], supplements: [],
+    familyHistory: [], bloodPressure: '130/85', bloodSugar: '', bloodLipid: '', note: '',
+  }
+  const details = {
+    mealBreakdown: [] as { entryId: string; kcal: { min: number; max: number }; proteinG: { min: number; max: number }; note: string }[],
+    nutrients: [{ name: 'chat_xo' as const, level: 'thap' as const, note: 'Ít rau.' }, { name: 'muoi' as const, level: 'cao' as const, note: 'Nước phở mặn.' }],
+    lifestyle: { mealTiming: 'Ăn tối muộn.', sleep: null, water: null, activity: null }, focusNotes: [],
+  }
+
+  it('lời nhắc dùng giờ đã chọn và thông tin đã điền; chế độ bảo vệ giấu cân mục tiêu', async () => {
+    const { mom } = await setup()
+    await addEntry(mom.id, DAY, { kind: 'water', ml: 111 }, undefined, '05:45')
+    const input = { name: 'Mẹ', exportId: 'abc123', day: DAY, routine: null, entries: await entriesFor(mom.id, DAY), loggedAll: false, results: {} }
+    const prompt = buildPrompt({ ...input, profile: { ...profile, detail } })
+    expect(prompt).toContain('05:45 uống 111 ml')
+    expect(prompt).toContain('Táo bón')
+    expect(prompt).toContain('130/85')
+    expect(prompt).toContain('Cân nặng mong muốn: 50 kg')
+    expect(buildPrompt({ ...input, profile: { ...profile, age: 16, detail } })).not.toContain('Cân nặng mong muốn')
+  })
+
+  it('giữ phân tích sâu, ẩn "thấp" khi ngày chưa đủ, và sao lưu không làm mất', async () => {
+    const { mom, meal, payload } = await setup()
+    saveProfile(mom.id, { ...profile, detail })
+    details.mealBreakdown = [{ entryId: meal.id, kcal: { min: 300, max: 500 }, proteinG: { min: 15, max: 25 }, note: 'Ổn.' }]
+    const preview = await buildResult(parsePasted(JSON.stringify({ ...payload, analysis: { ...payload.analysis, details } })))
+    expect(preview.result.analysis.details?.mealBreakdown).toHaveLength(1)
+    expect(preview.result.analysis.details?.nutrients.map((n) => n.name)).toEqual(['muoi'])
+    await commitResult(preview)
+    const text = JSON.stringify(await buildBackup())
+    await restoreBackup(parseBackup(text))
+    expect(loadProfile(mom.id)?.detail?.bloodPressure).toBe('130/85')
+    expect(loadResults(mom.id)[DAY].analysis.details?.lifestyle.mealTiming).toBe('Ăn tối muộn.')
+  })
+
+  it('mục sửa sau khi xuất không bị cộng hai lần', async () => {
+    const { water, payload } = await setup()
+    await new Promise((r) => setTimeout(r, 5))
+    await updateEntry({ ...water, at: '09:00' })
+    expect((await buildResult(payload)).result.totals.waterMl).toBe(0)
+  })
+})

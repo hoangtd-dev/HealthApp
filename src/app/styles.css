@@ -79,7 +79,7 @@ nav.tabs a.active { color:var(--brand); }
 .segmented button[aria-checked=true] { background:#fff; color:var(--brand-dark); box-shadow:var(--shadow); }
 .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .chip { min-height:46px; padding:8px 16px; border-radius:99px; background:var(--bg); font-weight:600; border:2px solid transparent; }
-.chip[aria-checked=true] { background:var(--brand-soft); border-color:var(--brand); color:var(--brand-dark); }
+.chip[aria-checked=true], .chip[aria-pressed=true] { background:var(--brand-soft); border-color:var(--brand); color:var(--brand-dark); }
 .chips.small { margin:8px 0 0; gap:6px; }
 .chips.small .chip { min-height:38px; padding:4px 12px; font-size:.85rem; color:var(--muted); }
 .chips.scroll { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:10px -16px 12px; padding:2px 16px; }
@@ -187,3 +187,11 @@ details summary { font-weight:650; min-height:32px; cursor:pointer; }
 .bars.water button[aria-pressed=true] .bar { background:var(--water); }
 .axis { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; text-align:center; color:var(--muted); font-size:.72rem; padding-top:5px; }
 .axis .on { color:var(--ink); font-weight:700; }
+
+.time-btn { display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:4px 12px; border-radius:99px; background:var(--bg); font-weight:700; font-size:.85rem; }
+.meal .time-btn { position:absolute; top:10px; left:10px; background:rgb(0 0 0 / .62); color:#fff; }
+.meal.no-photo .time-btn { position:static; margin:10px 0 0 10px; background:var(--bg); color:var(--ink); }
+.chip .dot { display:inline-block; width:8px; height:8px; margin-left:6px; border-radius:50%; background:#f4a23a; }
+.sheet .chips.scroll { margin:0 -18px 12px; padding:2px 18px; }
+.sheet .chips.scroll .chip { background:var(--bg); box-shadow:none; }
+.sheet .chips.scroll .chip[aria-checked=true] { background:var(--brand-soft); color:var(--brand-dark); }

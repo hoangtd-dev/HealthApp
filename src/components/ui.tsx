@@ -76,6 +76,22 @@ export function Chips({ label, value, options, onChange }: {
   )
 }
 
+export function MultiChips({ label, value, options, onChange }: {
+  label: string; value: string[]; options: string[]; onChange: (v: string[]) => void
+}) {
+  return (
+    <div className="field">
+      <span className="field-label">{label}</span>
+      <div className="chips" role="group" aria-label={label}>
+        {options.map((o) => (
+          <button type="button" className="chip" aria-pressed={value.includes(o)} key={o}
+            onClick={() => onChange(value.includes(o) ? value.filter((v) => v !== o) : [...value, o])}>{o}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function OptionCards<T extends string>({ label, value, options, onChange }: {
   label: string; value: T; options: Options<T>; onChange: (v: T) => void
 }) {

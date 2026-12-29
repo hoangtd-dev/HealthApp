@@ -8,6 +8,7 @@ import { dayKey } from '../domain/day'
 import { fetchInbox } from '../exchange/inbox'
 import { setDemo, isDemo, saveDevice } from '../storage/local'
 import { useUser } from './hooks'
+import { DetailScreen } from '../screens/Detail'
 import { ExportScreen } from '../screens/Export'
 import { History } from '../screens/History'
 import { Onboarding, ProfileScreen } from '../screens/Onboarding'
@@ -72,6 +73,7 @@ export function App() {
           <Route path="/history" element={<History key={user.id} />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/profile" element={<ProfileScreen key={user.id} />} />
+          <Route path="/settings/detail" element={<DetailScreen key={user.id} />} />
           <Route path="/settings/routine" element={<RoutineScreen key={user.id} />} />
         </Routes>
       </main>

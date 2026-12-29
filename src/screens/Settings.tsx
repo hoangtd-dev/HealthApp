@@ -102,6 +102,7 @@ export function Settings() {
       <h3>Của {user!.name}</h3>
       <div className="list">
         <Link className="item" to="/settings/profile">{row('user', 'Hồ sơ', 'Chiều cao, cân nặng, dị ứng…')}</Link>
+        <Link className="item" to="/settings/detail">{row('spark', 'Phân tích chuyên sâu', 'Triệu chứng, chỉ số, khẩu vị…')}</Link>
         <Link className="item" to="/settings/routine">{row('clock', 'Thói quen hằng ngày', 'Giờ ngủ, ăn, tắm…')}</Link>
         {device!.users.length > 1 && <button className="item danger-text" onClick={() => void removeCurrent()}>{row('trash', `Xóa ${user!.name}`)}</button>}
       </div>

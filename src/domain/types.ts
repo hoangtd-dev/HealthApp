@@ -3,7 +3,32 @@ export type { AiAnalysis, FoodGroup }
 
 export type DayKey = string // 'YYYY-MM-DD' theo giờ máy
 
+/** Thông tin chuyên sâu, mục nào cũng được để trống. */
+export interface ProfileDetail {
+  depth: 'gon' | 'chi_tiet'
+  focus: string[]
+  complaints: string[]
+  targetWeightKg?: number
+  waistCm?: number
+  job?: 'ngoi' | 'dung' | 'tay_chan' | 'ca_dem'
+  dietStyle?: 'thuong' | 'chay_trung_sua' | 'thuan_chay' | 'it_tinh_bot'
+  mealSource?: 'tu_nau' | 'ket_hop' | 'an_ngoai'
+  mealsPerDay?: '2' | '3' | '4'
+  budget?: 'tiet_kiem' | 'vua' | 'thoai_mai'
+  coffee?: 'khong' | 'mot' | 'nhieu'
+  alcohol?: 'khong' | 'thinh_thoang' | 'thuong_xuyen'
+  smoking?: 'khong' | 'co'
+  favorites: string[]
+  supplements: string[]
+  familyHistory: string[]
+  bloodPressure: string
+  bloodSugar: string
+  bloodLipid: string
+  note: string
+}
+
 export interface Profile {
+  detail?: ProfileDetail
   age: number
   sex: 'nam' | 'nu'
   heightCm: number
@@ -40,7 +65,8 @@ export type EntryData =
   | { kind: 'habit'; label: string; time: string }
   | { kind: 'exercise'; name: string; minutes: number; intensity: 'nhe' | 'vua' | 'manh' }
 
-export type Entry = { id: string; userId: string; day: DayKey; createdAt: string; updatedAt: string } & EntryData
+// at: giờ xảy ra ('HH:mm') do người dùng chọn; bỏ trống thì lấy giờ lúc ghi.
+export type Entry = { id: string; userId: string; day: DayKey; at?: string; createdAt: string; updatedAt: string } & EntryData
 
 export interface Photo { id: string; userId: string; blob: Blob; width: number; height: number }
 export interface DayMeta { userId: string; day: DayKey; loggedAllMeals: boolean }
