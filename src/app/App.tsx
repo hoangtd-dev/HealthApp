@@ -44,7 +44,7 @@ export function App() {
   const main = pathname === '/' || pathname === '/history' || pathname.startsWith('/result')
   return (
     <>
-      <main className={`page${pathname === '/' ? ' has-cta' : ''}`}>
+      <main className="page">
         {isDemo() && (
           <div className="banner warn">
             <Icon name="alert" size={20} />

@@ -55,7 +55,7 @@ export function Receive({ inbox, refresh }: { inbox: { items: InboxItem[]; error
     return (
       <>
         <button className="back" disabled={busy} onClick={() => setPreview(undefined)}><Icon name="back" />Chưa lưu</button>
-        <h1>{preview.record.quick ? 'Kiểm tra giữa ngày' : 'Xem trước'}</h1>
+        <h1>{preview.record.quick ? 'Phân tích tạm' : 'Xem trước'}</h1>
         <p className="muted">{preview.user.name} · {formatDay(preview.record.day)}. {preview.record.quick ? 'Lưu để xem ở Hôm nay. Ảnh được giữ lại để phân tích cuối ngày.' : 'Bấm Lưu thì ảnh đang chờ của ngày này mới được xóa.'}</p>
         {error && <Banner tone="error">{error}</Banner>}
         <ResultView result={preview.result} profile={loadProfile(preview.user.id)!} quick={preview.record.quick} />

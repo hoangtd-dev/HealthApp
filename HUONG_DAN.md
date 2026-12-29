@@ -58,7 +58,7 @@ Tên menu trên claude.ai có thể đổi theo thời gian.
 ## E. Dùng hằng ngày
 
 1. **Hôm nay:** bấm nút camera tròn ở giữa thanh dưới để chụp ảnh, ghi nước, giấc ngủ, vận động. Ghi đủ thì tích ô "đã ghi đủ".
-2. Bấm **Phân tích hôm nay** → **Sao chép lời nhắc** → dán vào một cuộc trò chuyện mới trong Claude.
+2. Bấm **Phân tích** (còn ăn tiếp: ảnh được giữ lại) hoặc bật "Hôm nay đã ăn xong" rồi bấm **Chốt ngày và phân tích** → **Sao chép lời nhắc** → dán vào một cuộc trò chuyện mới trong Claude.
 3. **Chia sẻ ảnh** (hoặc tải về) rồi đính kèm vào cùng tin nhắn đó, và gửi.
 4. Quay lại app → **kết quả mới** → **Xem trước** → **Lưu**.
 

@@ -3,6 +3,7 @@ import { dayKey, entryTime, formatDay, sleepHours, timeNow } from '../domain/day
 import { lastDays } from '../domain/weekly'
 import { INTENSITY_LABELS, QUALITY_LABELS } from '../domain/labels'
 import type { DayKey, Entry, EntryData } from '../domain/types'
+import { Photo } from './Photo'
 import { Chips, Segmented, Sheet, Stepper, TimeField } from './ui'
 
 export type FormKind = Entry['kind']
@@ -58,7 +59,8 @@ export function EntryForm({ kind, initial, preset, day: initialDay, onSave, onDe
   return (
     <Sheet title={TITLES[kind]} onClose={onClose}>
       <form onSubmit={submit}>
-        {kind === 'meal' && <textarea className="input field" aria-label="Ghi chú món ăn" autoFocus rows={3} maxLength={500} value={state.note} placeholder="Ví dụ: 1 tô phở bò, ít bánh" onChange={(e) => set({ note: e.target.value })} />}
+        {initial?.kind === 'meal' && initial.photoId && <div className="sheet-photo"><Photo id={initial.photoId} /></div>}
+        {kind === 'meal' && <textarea className="input field" aria-label="Ghi chú món ăn" autoFocus={!hasPhoto} rows={3} maxLength={500} value={state.note} placeholder="Ví dụ: 1 tô phở bò, ít bánh" onChange={(e) => set({ note: e.target.value })} />}
         {kind === 'water' && <Stepper label="Nước" unit="ml" value={state.ml} step={50} min={50} max={5000} start={250} onChange={(ml) => set({ ml })} />}
         {kind === 'sleep' && <>
           <div className="times">

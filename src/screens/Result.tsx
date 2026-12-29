@@ -5,11 +5,12 @@ import { ResultView } from '../components/ResultView'
 import { Banner, Empty } from '../components/ui'
 import { formatDay, isWeekend, addDays, randomHex } from '../domain/day'
 import type { RoutineItem } from '../domain/types'
-import { loadProfile, loadResults, loadRoutine, saveRoutine } from '../storage/local'
+import { latestByDay } from '../domain/latest'
+import { loadChecks, loadProfile, loadResults, loadRoutine, saveRoutine } from '../storage/local'
 
 export function ResultScreen() {
   const { user } = useUser()
-  const results = loadResults(user!.id)
+  const results = latestByDay(loadResults(user!.id), loadChecks(user!.id))
   const days = Object.keys(results).sort().reverse()
   const day = useParams().day ?? days[0]
   const result = day ? results[day] : undefined
@@ -45,8 +46,9 @@ export function ResultScreen() {
       <div className="chips scroll">
         {days.slice(0, 7).map((d) => <Link key={d} className="chip" to={`/result/${d}`} aria-current={d === day}>{formatDay(d)}</Link>)}
       </div>
-      <ResultView result={result} profile={loadProfile(user!.id)!} />
-      {result.analysis.routine.some((r) => r.changed) && <button className="btn primary block" onClick={apply}>Áp dụng lịch gợi ý</button>}
+      {result.partial && <Banner>Phân tích tạm trong ngày. Chốt ngày để lưu vào lịch sử 7 ngày.</Banner>}
+      <ResultView key={day} result={result} profile={loadProfile(user!.id)!} quick={result.partial} />
+      {!result.partial && result.analysis.routine.some((r) => r.changed) && <button className="btn primary block" onClick={apply}>Áp dụng lịch gợi ý</button>}
       {message && <Banner>{message}</Banner>}
     </>
   )

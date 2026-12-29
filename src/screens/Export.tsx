@@ -64,7 +64,7 @@ export function ExportScreen() {
   return (
     <>
       <button className="back" onClick={() => navigate('/')}><Icon name="back" />Hôm nay</button>
-      <h1>{quick ? 'Kiểm tra giữa ngày' : 'Gửi cho Claude'}</h1>
+      <h1>{quick ? 'Phân tích tạm' : 'Gửi cho Claude'}</h1>
       <p className="muted">{formatDay(day)} · lời nhắc có hồ sơ sức khỏe của {user!.name}.</p>
       {problem && <Banner tone="error">{problem}</Banner>}
 
