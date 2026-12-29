@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAsync, useUser } from '../app/hooks'
-import { PhotoButton } from '../components/capture'
+import { PhotoButton, PhotoChooser } from '../components/capture'
 import { EntryForm, type FormKind } from '../components/EntryForm'
 import { Icon, type IconName } from '../components/Icon'
 import { Photo } from '../components/Photo'
@@ -167,11 +167,11 @@ export function Today() {
 
       <h3>Đã ăn uống</h3>
       {data && !intake.length && (
-        <PhotoButton userId={uid} day={() => day} camera className="card hero-camera" label="Chụp ảnh bữa ăn" onDone={() => setJump(Date.now())}>
+        <PhotoChooser userId={uid} day={() => day} className="card hero-camera" label="Thêm ảnh bữa ăn" onDone={() => setJump(Date.now())}>
           <span className="badge"><Icon name="camera" size={36} /></span>
           <strong>{shown ? 'Chụp thêm món' : 'Chụp bữa ăn đầu tiên'}</strong>
-          <span className="muted">Chạm để mở máy ảnh</span>
-        </PhotoButton>
+          <span className="muted">Chụp mới hoặc chọn từ thư viện</span>
+        </PhotoChooser>
       )}
       {intake.length > 0 && (
         <div className="list">

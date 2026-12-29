@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import type { InboxItem } from '../../shared/schema'
-import { PhotoButton } from '../components/capture'
+import { PhotoChooser } from '../components/capture'
 import { Icon, type IconName } from '../components/Icon'
 import { PhotoNoteHost } from '../components/PhotoNote'
 import { ConfirmHost } from '../components/ui'
@@ -81,10 +81,10 @@ export function App() {
       <nav className="tabs">
         <Tab to="/" icon="home" label="Hôm nay" />
         <Tab to="/result" icon="spark" label="Kết quả" />
-        <PhotoButton userId={user.id} day={() => dayKey()} camera className="fab" label="Chụp ảnh món ăn"
+        <PhotoChooser userId={user.id} day={() => dayKey()} className="fab" label="Thêm ảnh món ăn"
           onDone={() => navigate('/', { state: { captured: Date.now() } })}>
           <Icon name="camera" size={30} />
-        </PhotoButton>
+        </PhotoChooser>
         <Tab to="/history" icon="chart" label="7 ngày" />
         <Tab to="/settings" icon="gear" label="Cài đặt" />
       </nav>
