@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import type { InboxItem, SavePayload } from '../../shared/schema'
+import { Icon } from '../components/Icon'
 import { ResultView } from '../components/ResultView'
+import { ask, Banner, Empty } from '../components/ui'
 import { formatDay } from '../domain/day'
 import { removeFromInbox } from '../exchange/inbox'
 import { buildResult, commitResult, findExport, parsePasted } from '../exchange/import'
@@ -39,45 +41,57 @@ export function Receive({ inbox, refresh }: { inbox: { items: InboxItem[]; error
     navigate(`/result/${preview!.record.day}`)
   })
 
+  async function paste() {
+    setError('')
+    try { setText(await navigator.clipboard.readText()) } catch { setError('Máy không cho đọc clipboard. Hãy giữ vào ô bên dưới rồi chọn Dán.') }
+  }
+  async function discard(id: string) {
+    if (await ask({ title: 'Bỏ kết quả này?', ok: 'Bỏ kết quả', danger: true })) {
+      await run(async () => { await removeFromInbox([id]); await refresh() })
+    }
+  }
+
   if (preview) {
     return (
       <>
-        <h1>Xem trước: {preview.user.name}, {formatDay(preview.record.day)}</h1>
-        {error && <div className="card error">{error}</div>}
+        <button className="back" disabled={busy} onClick={() => setPreview(undefined)}><Icon name="back" />Chưa lưu</button>
+        <h1>Xem trước</h1>
+        <p className="muted">{preview.user.name} · {formatDay(preview.record.day)}. Bấm Lưu thì ảnh đang chờ của ngày này mới được xóa.</p>
+        {error && <Banner tone="error">{error}</Banner>}
         <ResultView result={preview.result} />
-        <p className="muted">Bấm Lưu thì ảnh và mục đang chờ của ngày này mới được xóa.</p>
-        <button className="primary block big" disabled={busy} onClick={() => void save()}>Lưu kết quả</button>
-        <button className="block" disabled={busy} onClick={() => setPreview(undefined)}>Chưa lưu</button>
+        <button className="btn primary block" disabled={busy} onClick={() => void save()}><Icon name="check" />Lưu kết quả</button>
       </>
     )
   }
 
   return (
     <>
+      <button className="back" onClick={() => navigate('/')}><Icon name="back" />Hôm nay</button>
       <h1>Nhận kết quả</h1>
       {inbox.items.map((item) => {
         const found = findExport(item.exportId)
         return (
           <div className="card" key={item.exportId}>
-            <p>{found ? `${found.user.name}, ${formatDay(item.day)}` : `Kết quả không khớp máy này (${item.day})`}</p>
-            <div className="row">
-              {found && <button className="primary grow" disabled={busy} onClick={() => void open(item)}>Xem trước</button>}
-              <button className="danger" disabled={busy} onClick={() => {
-                if (confirm('Bỏ kết quả này?')) void run(async () => { await removeFromInbox([item.exportId]); await refresh() })
-              }}>Bỏ</button>
+            <div className="card-head">
+              <span className={`badge${found ? '' : ' warn'}`}><Icon name={found ? 'spark' : 'alert'} /></span>
+              <h2>{found ? `${found.user.name} · ${formatDay(item.day)}` : `Không khớp máy này (${item.day})`}</h2>
+              <button className="icon-btn" aria-label="Bỏ kết quả" disabled={busy} onClick={() => void discard(item.exportId)}><Icon name="trash" /></button>
             </div>
+            {found && <button className="btn primary block" disabled={busy} onClick={() => void open(item)}>Xem trước</button>}
           </div>
         )
       })}
-      {!inbox.items.length && <div className="card">Chưa có kết quả nào trong hộp thư.</div>}
-      {inbox.error && <div className="card error">{inbox.error}</div>}
-      <button className="block" disabled={busy} onClick={() => void run(refresh)}>{busy ? 'Đang kiểm tra…' : 'Kiểm tra lại'}</button>
+      {!inbox.items.length && <Empty icon="spark" title="Chưa có kết quả mới"><p className="muted">Gửi xong trong Claude rồi chạm kiểm tra lại.</p></Empty>}
+      {inbox.error && <Banner tone="error">{inbox.error}</Banner>}
+      <button className="btn block" disabled={busy} onClick={() => void run(refresh)}>{busy ? 'Đang kiểm tra…' : 'Kiểm tra lại'}</button>
+
+      <h3>Hoặc dán bằng tay</h3>
       <div className="card">
-        <h2>Hoặc dán kết quả bằng tay</h2>
-        <textarea className="mono" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder="Dán câu trả lời JSON của Claude vào đây" />
-        <button className="block" disabled={!text.trim() || busy} onClick={() => void run(async () => setPreview(await buildResult(parsePasted(text))))}>Đọc kết quả</button>
+        <button className="btn soft block" onClick={() => void paste()}><Icon name="paste" />Dán câu trả lời của Claude</button>
+        <textarea className="input field" aria-label="Câu trả lời của Claude" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="Nội dung JSON" />
+        <button className="btn block" disabled={!text.trim() || busy} onClick={() => void run(async () => setPreview(await buildResult(parsePasted(text))))}>Đọc kết quả</button>
       </div>
-      {error && <div className="card error">{error}</div>}
+      {error && <Banner tone="error">{error}</Banner>}
     </>
   )
 }

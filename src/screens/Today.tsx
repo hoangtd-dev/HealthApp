@@ -1,26 +1,39 @@
-import { useState, type ChangeEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAsync, useUser } from '../app/hooks'
+import { PhotoButton } from '../components/capture'
 import { EntryForm, type FormKind } from '../components/EntryForm'
+import { Icon, type IconName } from '../components/Icon'
 import { Photo } from '../components/Photo'
-import { dayKey, formatDay } from '../domain/day'
+import { ask, Banner, Switch } from '../components/ui'
+import { dayKey, formatDay, parseDay, sleepHours } from '../domain/day'
+import { INTENSITY_LABELS, QUALITY_LABELS } from '../domain/labels'
 import type { Entry, EntryData } from '../domain/types'
-import { activityLine } from '../exchange/prompt'
 import { addEntry, allEntries, deleteEntries, getDayMeta, setDayMeta, updateEntry } from '../storage/db'
-import { compressImage } from '../storage/image'
 import { loadResults } from '../storage/local'
 
-export const MAX_PHOTOS = 12
+const ICONS: Record<FormKind, IconName> = { meal: 'pen', water: 'drop', sleep: 'moon', exercise: 'run', habit: 'clock' }
+
+function describe(e: Entry): [string, string] {
+  switch (e.kind) {
+    case 'water': return [`${e.ml} ml nước`, new Date(e.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })]
+    case 'sleep': return [`Ngủ ${sleepHours(e.bedTime, e.wakeTime)} giờ`, `${e.bedTime} – ${e.wakeTime}${e.quality ? `, ${QUALITY_LABELS[e.quality].toLowerCase()}` : ''}`]
+    case 'exercise': return [e.name, `${e.minutes} phút, ${INTENSITY_LABELS[e.intensity].toLowerCase()}`]
+    case 'habit': return [e.label, e.time]
+    default: return [e.note, '']
+  }
+}
 
 export function Today() {
   const { user } = useUser()
   const uid = user!.id
   const navigate = useNavigate()
+  const captured = (useLocation().state as { captured?: number } | null)?.captured
   const today = dayKey()
   const [day, setDay] = useState(today)
-  const [form, setForm] = useState<{ kind: FormKind; entry?: Entry } | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState<{ kind: FormKind; entry?: Entry; preset?: string } | null>(null)
   const [error, setError] = useState('')
+  useEffect(() => { if (captured) setDay(dayKey()) }, [captured])
 
   const { data, error: loadError } = useAsync(async () => {
     const all = await allEntries(uid)
@@ -40,91 +53,113 @@ export function Today() {
   const entries = data?.entries ?? []
   const meals = entries.filter((e) => e.kind === 'meal')
   const others = entries.filter((e) => e.kind !== 'meal')
-  const photoCount = meals.filter((e) => e.kind === 'meal' && e.photoId).length
   const water = others.reduce((s, e) => s + (e.kind === 'water' ? e.ml : 0), 0)
   const analyzed = loadResults(uid)[day]
 
-  async function addPhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    setBusy(true)
-    await run(async () => addEntry(uid, day, { kind: 'meal', note: '' }, await compressImage(file)))
-    setBusy(false)
-  }
   const save = (d: EntryData) => run(async () => {
     if (form?.entry) await updateEntry({ ...form.entry, ...d } as Entry)
     else await addEntry(uid, day, d)
     setForm(null)
   })
-  const remove = (id: string) => { if (confirm('Xóa mục này?')) void run(() => deleteEntries([id])) }
-  const picker = (label: string, className: string, camera: boolean) => (
-    <label className={`button block ${className}`}>
-      {label}
-      <input type="file" accept="image/*" capture={camera ? 'environment' : undefined} hidden
-        disabled={busy || photoCount >= MAX_PHOTOS} onChange={addPhoto} />
-    </label>
+  async function remove(id: string) {
+    setForm(null)
+    if (await ask({ title: 'Xóa mục này?', ok: 'Xóa', danger: true })) await run(() => deleteEntries([id]))
+  }
+  const tile = (kind: FormKind, icon: IconName, label: string, preset?: string) => (
+    <button className="tile" onClick={() => setForm({ kind, preset })}><span className="badge"><Icon name={icon} /></span>{label}</button>
   )
 
   return (
     <>
       <h1>{formatDay(day)}</h1>
+      <p className="muted">{parseDay(day).toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       {(data?.pending.length ?? 0) > 0 && (
-        <div className="card warn">
-          <div>Còn ngày chưa phân tích:</div>
-          <div className="row">{data!.pending.map((d) => <button key={d} className="small" onClick={() => setDay(d)}>{formatDay(d)}</button>)}</div>
-        </div>
+        <>
+          <p className="muted">Ngày chưa phân tích:</p>
+          <div className="chips scroll">
+            <button className="chip" aria-current={day === today} onClick={() => setDay(today)}>Hôm nay</button>
+            {data!.pending.map((d) => <button key={d} className="chip" aria-current={day === d} onClick={() => setDay(d)}>{formatDay(d)}</button>)}
+          </div>
+        </>
       )}
-      {day !== today && <button className="block" onClick={() => setDay(today)}>Về hôm nay</button>}
-      {analyzed && <div className="card brand">Ngày này đã có kết quả. Mục mới sẽ được tính khi bạn xuất lại.</div>}
-
-      {picker(busy ? 'Đang xử lý ảnh…' : '📷 Chụp ảnh món ăn', 'primary big', true)}
-      <div className="row">
-        <div className="grow">{picker('Chọn từ thư viện', '', false)}</div>
-        <button className="block grow" style={{ width: 'auto' }} onClick={() => setForm({ kind: 'meal' })}>Ghi bằng chữ</button>
-      </div>
-      {photoCount >= MAX_PHOTOS && <p className="muted">Đã đủ {MAX_PHOTOS} ảnh cho một ngày.</p>}
-      {(error || loadError) && <div className="card error">{error || loadError}</div>}
-      {form && <EntryForm key={form.entry?.id ?? form.kind} kind={form.kind} initial={form.entry} onSave={save} onCancel={() => setForm(null)} />}
+      {analyzed && <Banner>Ngày này đã có kết quả. Mục mới sẽ được tính khi bạn phân tích lại.</Banner>}
+      {(error || loadError) && <Banner tone="error">{error || loadError}</Banner>}
 
       {meals.map((m) => m.kind === 'meal' && (
-        <div className="card" key={m.id}>
+        <div className="card meal" key={m.id}>
           {m.photoId && <Photo id={m.photoId} />}
-          <textarea key={m.id + m.updatedAt} aria-label="Ghi chú món ăn" defaultValue={m.note} maxLength={500}
-            placeholder="Ghi chú: món gì, ăn bao nhiêu?"
-            onBlur={(e) => { if (e.target.value !== m.note) void run(() => updateEntry({ ...m, note: e.target.value })) }} />
-          <button className="small danger" onClick={() => remove(m.id)}>Xóa</button>
+          {m.photoId && <span className="time-tag">{new Date(m.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span>}
+          <div className="meal-note">
+            <textarea className="input" rows={1} key={m.id + m.updatedAt} aria-label="Ghi chú món ăn" defaultValue={m.note} maxLength={500}
+              placeholder="Món gì, ăn bao nhiêu?"
+              onBlur={(e) => { if (e.target.value !== m.note) void run(() => updateEntry({ ...m, note: e.target.value })) }} />
+            <button className="icon-btn" aria-label="Xóa món" onClick={() => void remove(m.id)}><Icon name="trash" /></button>
+          </div>
         </div>
       ))}
-
-      <div className="card">
-        <h2>Ghi nhanh</h2>
-        <p>Nước: <strong>{water} ml</strong></p>
-        <div className="row">
-          {[200, 300, 500].map((ml) => <button key={ml} className="grow" onClick={() => void run(() => addEntry(uid, day, { kind: 'water', ml }))}>+{ml}</button>)}
-        </div>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button className="grow" onClick={() => setForm({ kind: 'sleep' })}>😴 Ngủ</button>
-          <button className="grow" onClick={() => setForm({ kind: 'exercise' })}>🚶 Vận động</button>
-          <button className="grow" onClick={() => setForm({ kind: 'habit' })}>🚿 Việc khác</button>
-        </div>
-        {others.map((e) => (
-          <div className="row" key={e.id} style={{ marginTop: 8 }}>
-            <span className="grow">{activityLine(e)}</span>
-            <button className="small" onClick={() => setForm({ kind: e.kind, entry: e })}>Sửa</button>
-            <button className="small danger" aria-label="Xóa" onClick={() => remove(e.id)}>✕</button>
-          </div>
-        ))}
+      {data && !meals.length && (
+        <PhotoButton userId={uid} day={() => day} camera className="card hero-camera" label="Chụp ảnh bữa ăn">
+          <span className="badge"><Icon name="camera" size={36} /></span>
+          <strong>Chụp bữa ăn đầu tiên</strong>
+          <span className="muted">Chạm để mở máy ảnh</span>
+        </PhotoButton>
+      )}
+      <div className="row2">
+        <PhotoButton userId={uid} day={() => day} camera={false} className="btn soft" label="Chọn ảnh từ thư viện">
+          <Icon name="image" />Thư viện
+        </PhotoButton>
+        <button className="btn soft" onClick={() => setForm({ kind: 'meal' })}><Icon name="pen" />Ghi chữ</button>
       </div>
 
-      <label className="check card">
-        <input type="checkbox" checked={data?.loggedAll ?? false}
-          onChange={(e) => void run(() => setDayMeta({ userId: uid, day, loggedAllMeals: e.target.checked }))} />
-        Tôi đã ghi đủ các bữa trong ngày
-      </label>
-      <button className="primary block big" disabled={!entries.length || busy} onClick={() => navigate(`/export/${day}`)}>
-        Phân tích {day === today ? 'hôm nay' : 'ngày này'}
-      </button>
+      <div className="card">
+        <div className="card-head">
+          <span className="badge water"><Icon name="drop" /></span>
+          <h2>Nước</h2>
+          <span className="total">{water} <small>ml</small></span>
+        </div>
+        <div className="quick">
+          {[200, 300, 500].map((ml) => <button key={ml} onClick={() => void run(() => addEntry(uid, day, { kind: 'water', ml }))}>+{ml}</button>)}
+        </div>
+      </div>
+
+      <div className="tiles">
+        {tile('sleep', 'moon', 'Giấc ngủ')}
+        {tile('exercise', 'run', 'Vận động')}
+        {tile('habit', 'shower', 'Tắm, khác', 'Tắm')}
+      </div>
+
+      {others.length > 0 && (
+        <>
+          <h3>Đã ghi</h3>
+          <div className="list">
+            {others.map((e) => {
+              const [title, sub] = describe(e)
+              return (
+                <button className="item" key={e.id} onClick={() => setForm({ kind: e.kind, entry: e })}>
+                  <span className={`badge${e.kind === 'water' ? ' water' : ''}`}><Icon name={ICONS[e.kind]} /></span>
+                  <span className="grow"><strong>{title}</strong><small>{sub}</small></span>
+                  <Icon name="chevron" size={18} />
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      <div className="card">
+        <Switch label="Đã ghi đủ các bữa" hint="Bật khi không còn bữa nào nữa" checked={data?.loggedAll ?? false}
+          onChange={(v) => void run(() => setDayMeta({ userId: uid, day, loggedAllMeals: v }))} />
+      </div>
+
+      {entries.length > 0 && (
+        <div className="cta">
+          <button className="btn primary" onClick={() => navigate(`/export/${day}`)}>
+            <Icon name="spark" />Phân tích {day === today ? 'hôm nay' : 'ngày này'}
+          </button>
+        </div>
+      )}
+      {form && <EntryForm key={form.entry?.id ?? form.kind} kind={form.kind} initial={form.entry} preset={form.preset}
+        onSave={save} onDelete={form.entry ? () => void remove(form.entry!.id) : undefined} onClose={() => setForm(null)} />}
     </>
   )
 }

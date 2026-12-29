@@ -1,68 +1,96 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUser } from '../app/hooks'
+import { Icon } from '../components/Icon'
+import { Banner, OptionCards, Segmented, Stepper, Switch, TagInput } from '../components/ui'
 import { seedDemo } from '../demo/seed'
 import { ACTIVITY_LABELS, GOAL_LABELS, PREGNANCY_LABELS } from '../domain/labels'
 import type { Profile } from '../domain/types'
 import { addUser, loadProfile, removeUserData, saveDevice, saveProfile } from '../storage/local'
 
-const split = (s: string) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean)
-const options = (o: Record<string, string>) => Object.entries(o).map(([v, l]) => <option key={v} value={v}>{l}</option>)
+const SEX = { nu: 'Nữ', nam: 'Nam' }
+const STEPS = ['Bạn là ai?', 'Sinh hoạt và mục tiêu', 'Sức khỏe và khẩu vị']
 
-function ProfileForm({ initial, name, onSave }: { initial: Profile | null; name: string; onSave: (name: string, p: Profile) => void }) {
+/** wizard: chia 3 bước khi thiết lập lần đầu; khi sửa thì hiện cả trên một trang. */
+function ProfileForm({ initial, name: initialName, wizard, onSave, firstStepExtra }: {
+  initial: Profile | null; name: string; wizard: boolean; onSave: (name: string, p: Profile) => void; firstStepExtra?: ReactNode
+}) {
+  const [step, setStep] = useState(0)
   const [error, setError] = useState('')
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    const text = (k: string) => String(f.get(k) ?? '')
-    try {
-      onSave(text('name'), {
-        age: Number(text('age')), sex: text('sex') as Profile['sex'],
-        heightCm: Number(text('heightCm')), weightKg: Number(text('weightKg')),
-        activityLevel: text('activityLevel') as Profile['activityLevel'], goal: text('goal') as Profile['goal'],
-        allergies: split(text('allergies')), dislikes: split(text('dislikes')),
-        conditions: split(text('conditions')), medications: split(text('medications')),
-        pregnancy: text('sex') === 'nu' ? text('pregnancy') as Profile['pregnancy'] : 'khong',
-        eatingDisorderHistory: f.has('ed'), updatedAt: new Date().toISOString(),
-      })
-    } catch (err) { setError((err as Error).message) }
+  const [f, setF] = useState({
+    name: initialName, sex: initial?.sex ?? ('nu' as Profile['sex']),
+    age: String(initial?.age ?? ''), heightCm: String(initial?.heightCm ?? ''), weightKg: String(initial?.weightKg ?? ''),
+    activityLevel: initial?.activityLevel ?? ('nhe' as Profile['activityLevel']), goal: initial?.goal ?? ('an_lanh_manh' as Profile['goal']),
+    allergies: initial?.allergies ?? [], dislikes: initial?.dislikes ?? [], conditions: initial?.conditions ?? [], medications: initial?.medications ?? [],
+    pregnancy: initial?.pregnancy ?? ('khong' as Profile['pregnancy']), ed: initial?.eatingDisorderHistory ?? false,
+  })
+  const set = (patch: Partial<typeof f>) => { setF((s) => ({ ...s, ...patch })); setError('') }
+
+  function basicsError() {
+    const within = (v: string, min: number, max: number) => v !== '' && Number(v) >= min && Number(v) <= max
+    if (!f.name.trim()) return 'Bạn chưa nhập tên.'
+    if (!within(f.age, 5, 110)) return 'Tuổi cần từ 5 đến 110.'
+    if (!within(f.heightCm, 80, 230)) return 'Chiều cao cần từ 80 đến 230 cm.'
+    if (!within(f.weightKg, 15, 300)) return 'Cân nặng cần từ 15 đến 300 kg.'
+    return ''
   }
-  const area = (key: 'allergies' | 'dislikes' | 'conditions' | 'medications', label: string, hint: string) => (
-    <label className="field">{label}
-      <input name={key} defaultValue={initial?.[key].join(', ')} placeholder={hint} />
-    </label>
-  )
+  function submit() {
+    const problem = basicsError()
+    if (problem) { setError(problem); setStep(0); return }
+    if (wizard && step < 2) { setStep(step + 1); window.scrollTo(0, 0); return }
+    try {
+      onSave(f.name.trim(), {
+        age: Number(f.age), sex: f.sex, heightCm: Number(f.heightCm), weightKg: Number(f.weightKg),
+        activityLevel: f.activityLevel, goal: f.goal, allergies: f.allergies, dislikes: f.dislikes,
+        conditions: f.conditions, medications: f.medications, pregnancy: f.sex === 'nu' ? f.pregnancy : 'khong',
+        eatingDisorderHistory: f.ed, updatedAt: new Date().toISOString(),
+      })
+    } catch (e) { setError((e as Error).message) }
+  }
+  const show = (n: number) => !wizard || step === n
+
   return (
-    <form onSubmit={submit}>
-      <div className="card">
-        <label className="field">Tên gọi<input name="name" required maxLength={60} defaultValue={name} placeholder="Ví dụ: Mẹ" /></label>
-        <div className="row">
-          <label className="field grow">Tuổi<input name="age" type="number" inputMode="numeric" required min={5} max={110} defaultValue={initial?.age} /></label>
-          <label className="field grow">Giới tính
-            <select name="sex" defaultValue={initial?.sex ?? 'nu'}><option value="nu">Nữ</option><option value="nam">Nam</option></select>
+    <form onSubmit={(e) => { e.preventDefault(); submit() }} noValidate>
+      {wizard && <>
+        <div className="progress" aria-label={`Bước ${step + 1} trên 3`}>{STEPS.map((s, i) => <span key={s} className={i <= step ? 'on' : ''} />)}</div>
+        <h3>{STEPS[step]}</h3>
+      </>}
+      {show(0) && (
+        <div className="card">
+          <label className="field"><span className="field-label">Tên gọi</span>
+            <input className="input" name="name" maxLength={60} value={f.name} placeholder="Ví dụ: Mẹ" autoComplete="off" onChange={(e) => set({ name: e.target.value })} />
           </label>
+          <Segmented label="Giới tính" value={f.sex} options={SEX} onChange={(sex) => set({ sex })} />
+          <Stepper label="Tuổi" unit="tuổi" value={f.age} min={5} max={110} start={30} onChange={(age) => set({ age })} />
+          <Stepper label="Chiều cao" unit="cm" value={f.heightCm} min={80} max={230} start={160} onChange={(heightCm) => set({ heightCm })} />
+          <Stepper label="Cân nặng" unit="kg" value={f.weightKg} step={0.5} min={15} max={300} start={55} onChange={(weightKg) => set({ weightKg })} />
         </div>
-        <div className="row">
-          <label className="field grow">Cao (cm)<input name="heightCm" type="number" inputMode="decimal" required min={80} max={230} step="any" defaultValue={initial?.heightCm} /></label>
-          <label className="field grow">Nặng (kg)<input name="weightKg" type="number" inputMode="decimal" required min={15} max={300} step="any" defaultValue={initial?.weightKg} /></label>
+      )}
+      {show(1) && (
+        <div className="card">
+          <span className="field-label">Mức vận động</span>
+          <OptionCards label="Mức vận động" value={f.activityLevel} options={ACTIVITY_LABELS} onChange={(activityLevel) => set({ activityLevel })} />
+          <span className="field-label">Mục tiêu</span>
+          <OptionCards label="Mục tiêu" value={f.goal} options={GOAL_LABELS} onChange={(goal) => set({ goal })} />
         </div>
-        <label className="field">Mức vận động<select name="activityLevel" defaultValue={initial?.activityLevel ?? 'nhe'}>{options(ACTIVITY_LABELS)}</select></label>
-        <label className="field">Mục tiêu<select name="goal" defaultValue={initial?.goal ?? 'an_lanh_manh'}>{options(GOAL_LABELS)}</select></label>
-      </div>
-      <div className="card">
-        <p className="muted">Ngăn cách bằng dấu phẩy. Để trống nếu không có.</p>
-        {area('allergies', 'Dị ứng', 'tôm, đậu phộng')}
-        {area('dislikes', 'Món không thích', 'khổ qua')}
-        {area('conditions', 'Bệnh nền', 'tiểu đường, cao huyết áp')}
-        {area('medications', 'Thuốc đang dùng', 'metformin')}
-        <label className="field">Mang thai / cho con bú (chỉ áp dụng cho nữ)
-          <select name="pregnancy" defaultValue={initial?.pregnancy ?? 'khong'}>{options(PREGNANCY_LABELS)}</select>
-        </label>
-        <label className="check"><input type="checkbox" name="ed" defaultChecked={initial?.eatingDisorderHistory} />
-          Từng hoặc đang bị rối loạn ăn uống</label>
-      </div>
-      {error && <div className="card error">{error}</div>}
-      <button className="primary block">Lưu hồ sơ</button>
+      )}
+      {show(2) && (
+        <div className="card">
+          <TagInput label="Dị ứng" value={f.allergies} suggestions={['tôm', 'hải sản', 'đậu phộng', 'sữa', 'trứng']} onChange={(allergies) => set({ allergies })} />
+          <TagInput label="Món không thích" value={f.dislikes} suggestions={['khổ qua', 'rau mùi', 'nội tạng']} onChange={(dislikes) => set({ dislikes })} />
+          <TagInput label="Bệnh nền" value={f.conditions} suggestions={['tiểu đường', 'cao huyết áp', 'mỡ máu', 'dạ dày', 'gút']} onChange={(conditions) => set({ conditions })} />
+          <TagInput label="Thuốc đang dùng" value={f.medications} suggestions={[]} onChange={(medications) => set({ medications })} />
+          {f.sex === 'nu' && <>
+            <span className="field-label">Mang thai / cho con bú</span>
+            <Segmented label="Mang thai / cho con bú" value={f.pregnancy} options={{ ...PREGNANCY_LABELS, mang_thai: 'Mang thai', cho_con_bu: 'Cho con bú' }} onChange={(pregnancy) => set({ pregnancy })} />
+          </>}
+          <Switch label="Rối loạn ăn uống" hint="Từng hoặc đang gặp phải" checked={f.ed} onChange={(ed) => set({ ed })} />
+        </div>
+      )}
+      {error && <Banner tone="error">{error}</Banner>}
+      <button className="btn primary block">{wizard && step < 2 ? 'Tiếp tục' : 'Lưu hồ sơ'}</button>
+      {wizard && step > 0 && <button type="button" className="btn ghost block" onClick={() => setStep(step - 1)}>Quay lại</button>}
+      {step === 0 && firstStepExtra}
     </form>
   )
 }
@@ -73,21 +101,22 @@ export function Onboarding() {
   const other = device?.users.find((u) => u.id !== user?.id && loadProfile(u.id))
   return (
     <>
-      <h1>Chào bạn</h1>
       {other && (
-        <button className="block" onClick={() => {
+        <button className="back" onClick={() => {
           removeUserData(user!.id)
           saveDevice({ ...device!, activeUserId: other.id, users: device!.users.filter((u) => u.id !== user!.id) })
           navigate('/settings')
-        }}>Hủy, quay lại {other.name}</button>
+        }}><Icon name="back" />Hủy, quay lại {other.name}</button>
       )}
-      <p>Điền vài thông tin để gợi ý phù hợp hơn. Dữ liệu được lưu trên máy này.</p>
-      <ProfileForm initial={null} name={user?.name ?? ''} onSave={(name, p) => {
+      <h1>Chào bạn 👋</h1>
+      <p className="muted">Ba bước ngắn để gợi ý hợp với bạn. Dữ liệu được lưu trên máy này.</p>
+      <ProfileForm initial={null} name={user?.name ?? ''} wizard
+        firstStepExtra={!user && <button type="button" className="btn ghost block" onClick={() => void seedDemo()}>Dùng thử với dữ liệu mẫu</button>}
+        onSave={(name, p) => {
         const id = user?.id ?? addUser(name).id
         saveProfile(id, p)
         navigate('/settings/routine')
       }} />
-      {!user && <button className="block" onClick={() => void seedDemo()}>Dùng thử với dữ liệu mẫu</button>}
     </>
   )
 }
@@ -97,8 +126,9 @@ export function ProfileScreen() {
   const navigate = useNavigate()
   return (
     <>
+      <button className="back" onClick={() => navigate('/settings')}><Icon name="back" />Cài đặt</button>
       <h1>Hồ sơ</h1>
-      <ProfileForm initial={profile} name={user!.name} onSave={(name, p) => {
+      <ProfileForm initial={profile} name={user!.name} wizard={false} onSave={(name, p) => {
         saveProfile(user!.id, p)
         saveDevice({ ...device!, users: device!.users.map((u) => (u.id === user!.id ? { ...u, name } : u)) })
         navigate('/settings')

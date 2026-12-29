@@ -1,6 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useUser } from '../app/hooks'
+import { Icon, type IconName } from '../components/Icon'
+import { ask, Banner, Sheet } from '../components/ui'
 import { seedDemo } from '../demo/seed'
 import { dayKey, randomHex } from '../domain/day'
 import { removeFromInbox } from '../exchange/inbox'
@@ -15,20 +17,29 @@ export function Settings() {
   const navigate = useNavigate()
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [newName, setNewName] = useState('')
   const url = `${location.origin}/api/mcp/${device!.inboxCode}`
 
   const run = async (task: () => Promise<unknown>, done: string) => {
     setError(''); setMessage('')
     try { await task(); setMessage(done) } catch (e) { setError((e as Error).message) }
   }
-  function add(e: FormEvent<HTMLFormElement>) {
+  function add(e: FormEvent) {
     e.preventDefault()
-    addUser(String(new FormData(e.currentTarget).get('name')))
-    e.currentTarget.reset()
+    if (!newName.trim()) return
+    setAdding(false)
+    addUser(newName)
     navigate('/')
   }
+  async function rotate() {
+    if (!(await ask({ title: 'Đổi địa chỉ bí mật?', body: 'Bạn phải thêm lại connector trong claude.ai.', ok: 'Đổi địa chỉ' }))) return
+    void removeFromInbox([]).catch(() => {})
+    saveDevice({ ...device!, inboxCode: randomHex(16) })
+    setMessage('Đã đổi địa chỉ.')
+  }
   async function removeCurrent() {
-    if (!confirm(`Xóa toàn bộ dữ liệu của "${user!.name}"? Không khôi phục được.`)) return
+    if (!(await ask({ title: `Xóa dữ liệu của ${user!.name}?`, body: 'Không khôi phục được.', ok: 'Xóa người này', danger: true }))) return
     await deleteUserRows(user!.id)
     removeUserData(user!.id)
     const users = device!.users.filter((u) => u.id !== user!.id)
@@ -48,61 +59,79 @@ export function Settings() {
     if (!file) return
     await run(async () => {
       const backup = parseBackup(await file.text())
-      if (!confirm(`Thay toàn bộ dữ liệu hiện tại bằng dữ liệu của: ${backup.users.map((u) => u.name).join(', ')}?`)) throw new Error('Đã hủy, chưa thay đổi gì.')
+      if (!(await ask({ title: 'Thay dữ liệu hiện tại?', body: `Sẽ dùng dữ liệu của: ${backup.users.map((u) => u.name).join(', ')}.`, ok: 'Khôi phục', danger: true }))) throw new Error('Đã hủy, chưa thay đổi gì.')
       await restoreBackup(backup)
     }, 'Đã khôi phục dữ liệu.')
   }
   async function wipe() {
-    if (!confirm('Xóa toàn bộ dữ liệu của TẤT CẢ người dùng trên máy này? Không khôi phục được.')) return
+    if (!(await ask({ title: 'Xóa toàn bộ dữ liệu?', body: 'Dữ liệu của TẤT CẢ người dùng trên máy này. Không khôi phục được.', ok: 'Xóa tất cả', danger: true }))) return
     try { await removeFromInbox([]) } catch {
-      if (!confirm('Chưa xóa được hộp thư trên server (nó tự hết hạn sau 7 ngày). Vẫn xóa dữ liệu trên máy?')) return
+      if (!(await ask({ title: 'Chưa xóa được hộp thư', body: 'Bản trên server tự hết hạn sau 7 ngày. Vẫn xóa dữ liệu trên máy?', ok: 'Vẫn xóa', danger: true }))) return
     }
     await clearDb()
     clearLocal()
     navigate('/')
   }
 
+  const row = (icon: IconName, title: string, sub?: string) => (
+    <>
+      <span className="badge"><Icon name={icon} /></span>
+      <span className="grow"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
+      <Icon name="chevron" size={18} />
+    </>
+  )
+
   return (
     <>
       <h1>Cài đặt</h1>
-      {message && <div className="card brand" role="status">{message}</div>}
-      {error && <div className="card error">{error}</div>}
-      <div className="card">
-        <h2>{user!.name}</h2>
-        <Link className="button block" to="/settings/profile">Sửa hồ sơ</Link>
-        <Link className="button block" to="/settings/routine">Thói quen hằng ngày</Link>
-        {device!.users.length > 1 && <button className="danger block" onClick={() => void removeCurrent()}>Xóa người này</button>}
+      {message && <Banner>{message}</Banner>}
+      {error && <Banner tone="error">{error}</Banner>}
+
+      <h3>Người dùng</h3>
+      <div className="list">
+        {device!.users.map((u) => (
+          <button className="item" key={u.id} aria-pressed={u.id === user!.id} onClick={() => saveDevice({ ...device!, activeUserId: u.id })}>
+            <span className="avatar">{u.name.charAt(0).toUpperCase()}</span>
+            <span className="grow"><strong>{u.name}</strong>{u.id === user!.id && <small>Đang xem</small>}</span>
+            {u.id === user!.id && <Icon name="check" />}
+          </button>
+        ))}
+        {device!.users.length < MAX_USERS && <button className="item" onClick={() => { setNewName(''); setAdding(true) }}>{row('plus', 'Thêm người dùng')}</button>}
       </div>
-      {device!.users.length < MAX_USERS && (
-        <form className="card" onSubmit={add}>
-          <h2>Thêm người dùng</h2>
-          <input name="name" required maxLength={60} placeholder="Tên, ví dụ: Mẹ" />
-          <button className="block">Thêm</button>
-        </form>
-      )}
+
+      <h3>Của {user!.name}</h3>
+      <div className="list">
+        <Link className="item" to="/settings/profile">{row('user', 'Hồ sơ', 'Chiều cao, cân nặng, dị ứng…')}</Link>
+        <Link className="item" to="/settings/routine">{row('clock', 'Thói quen hằng ngày', 'Giờ ngủ, ăn, tắm…')}</Link>
+        {device!.users.length > 1 && <button className="item danger-text" onClick={() => void removeCurrent()}>{row('trash', `Xóa ${user!.name}`)}</button>}
+      </div>
+
+      <h3>Kết nối với Claude</h3>
       <div className="card">
-        <h2>Kết nối với Claude</h2>
-        {isDemo() ? <p>Không dùng được trong chế độ thử.</p> : <>
-          <p className="muted">Thêm địa chỉ này vào claude.ai (Cài đặt, mục Connectors) một lần. Giữ bí mật: ai có nó đều đọc được kết quả đang chờ.</p>
-          <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Địa chỉ connector" />
-          <button className="block" onClick={() => void run(() => navigator.clipboard.writeText(url), 'Đã sao chép địa chỉ.')}>Sao chép địa chỉ</button>
-          <button className="small danger" onClick={() => {
-            if (!confirm('Đổi địa chỉ? Bạn phải thêm lại connector trong claude.ai.')) return
-            void removeFromInbox([]).catch(() => {})
-            saveDevice({ ...device!, inboxCode: randomHex(16) })
-          }}>Đổi địa chỉ bí mật</button>
+        {isDemo() ? <p className="muted">Không dùng được trong chế độ thử.</p> : <>
+          <p className="muted">Thêm địa chỉ này vào Connectors trên claude.ai một lần. Giữ bí mật: ai có nó đều đọc được kết quả đang chờ.</p>
+          <input className="input field" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Địa chỉ connector" />
+          <button className="btn primary block" onClick={() => void run(() => navigator.clipboard.writeText(url), 'Đã sao chép địa chỉ.')}><Icon name="copy" />Sao chép địa chỉ</button>
+          <button className="btn ghost small block" onClick={() => void rotate()}>Đổi địa chỉ bí mật</button>
         </>}
       </div>
-      <div className="card">
-        <h2>Sao lưu</h2>
-        <p className="muted">File có thông tin sức khỏe và không được mã hóa.</p>
-        <button className="block" onClick={() => void run(download, 'Đã tạo file sao lưu.')}>Xuất file sao lưu</button>
-        <label className="button block">Nhập file sao lưu<input type="file" accept="application/json,.json" hidden onChange={(e) => void restore(e)} /></label>
+
+      <h3>Dữ liệu</h3>
+      <div className="list">
+        <button className="item" onClick={() => void run(download, 'Đã tạo file sao lưu.')}>{row('download', 'Xuất file sao lưu', 'Có thông tin sức khỏe, không mã hóa')}</button>
+        <label className="item">{row('upload', 'Nhập file sao lưu')}<input className="sr-only" type="file" accept="application/json,.json" onChange={(e) => void restore(e)} /></label>
+        {!isDemo() && <button className="item" onClick={() => void seedDemo()}>{row('spark', 'Dùng thử dữ liệu mẫu', 'Không đụng dữ liệu thật')}</button>}
+        <button className="item danger-text" onClick={() => void wipe()}>{row('trash', 'Xóa toàn bộ dữ liệu')}</button>
       </div>
-      <div className="card">
-        {!isDemo() && <button className="block" onClick={() => void seedDemo()}>Dùng thử với dữ liệu mẫu</button>}
-        <button className="danger block" onClick={() => void wipe()}>Xóa toàn bộ dữ liệu</button>
-      </div>
+
+      {adding && (
+        <Sheet title="Thêm người dùng" onClose={() => setAdding(false)}>
+          <form onSubmit={add}>
+            <input className="input field" aria-label="Tên người dùng" autoFocus maxLength={60} placeholder="Tên, ví dụ: Mẹ" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            <button className="btn primary block" disabled={!newName.trim()}>Thêm</button>
+          </form>
+        </Sheet>
+      )}
     </>
   )
 }

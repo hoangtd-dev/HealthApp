@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useUser } from '../app/hooks'
 import { ResultView } from '../components/ResultView'
+import { Banner, Empty } from '../components/ui'
 import { formatDay, isWeekend, addDays, randomHex } from '../domain/day'
 import type { RoutineItem } from '../domain/types'
 import { loadResults, loadRoutine, saveRoutine } from '../storage/local'
@@ -15,7 +16,13 @@ export function ResultScreen() {
   const [message, setMessage] = useState('')
 
   if (!result) {
-    return <div className="card">Chưa có kết quả. <Link to="/">Ghi bữa ăn và phân tích</Link>, hoặc <Link to="/receive">nhận kết quả</Link>.</div>
+    return (
+      <Empty icon="spark" title="Chưa có kết quả">
+        <p className="muted">Ghi bữa ăn rồi bấm phân tích.</p>
+        <Link className="btn primary block" to="/">Ghi bữa ăn</Link>
+        <Link className="btn ghost block" to="/receive">Nhận kết quả</Link>
+      </Empty>
+    )
   }
 
   /** Cập nhật giờ của thói quen theo lịch gợi ý; chỉ đụng vào mục được đổi. */
@@ -34,13 +41,13 @@ export function ResultScreen() {
 
   return (
     <>
-      <h1>Kết quả: {formatDay(day)}</h1>
-      <div className="row" style={{ marginBottom: 12 }}>
-        {days.slice(0, 7).map((d) => <Link key={d} className="button" to={`/result/${d}`} aria-current={d === day}>{d === day ? '● ' : ''}{formatDay(d)}</Link>)}
+      <h1>Kết quả</h1>
+      <div className="chips scroll">
+        {days.slice(0, 7).map((d) => <Link key={d} className="chip" to={`/result/${d}`} aria-current={d === day}>{formatDay(d)}</Link>)}
       </div>
       <ResultView result={result} />
-      {result.analysis.routine.some((r) => r.changed) && <button className="primary block" onClick={apply}>Áp dụng lịch gợi ý</button>}
-      {message && <div className="card brand" role="status">{message}</div>}
+      {result.analysis.routine.some((r) => r.changed) && <button className="btn primary block" onClick={apply}>Áp dụng lịch gợi ý</button>}
+      {message && <Banner>{message}</Banner>}
     </>
   )
 }

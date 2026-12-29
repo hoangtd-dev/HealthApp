@@ -1,54 +1,78 @@
-import type { FormEvent } from 'react'
-import { timeNow } from '../domain/day'
+import { useState, type FormEvent } from 'react'
+import { sleepHours, timeNow } from '../domain/day'
 import { INTENSITY_LABELS, QUALITY_LABELS } from '../domain/labels'
 import type { Entry, EntryData } from '../domain/types'
+import { Chips, Segmented, Sheet, Stepper, TimeField } from './ui'
 
 export type FormKind = Entry['kind']
-const TITLES: Record<FormKind, string> = { meal: 'Món ăn / đồ uống', water: 'Nước', sleep: 'Giấc ngủ', exercise: 'Vận động', habit: 'Việc trong ngày' }
+const TITLES: Record<FormKind, string> = { meal: 'Món ăn / đồ uống', water: 'Lượng nước', sleep: 'Giấc ngủ', exercise: 'Vận động', habit: 'Việc trong ngày' }
+const EXERCISES = ['Đi bộ', 'Chạy bộ', 'Đạp xe', 'Bơi', 'Yoga', 'Tập gym', 'Làm việc nhà']
+const HABITS = ['Tắm', 'Đánh răng', 'Uống thuốc', 'Thiền', 'Đọc sách']
+const OTHER = 'Khác'
 
-export function EntryForm({ kind, initial, onSave, onCancel }: {
-  kind: FormKind; initial?: Entry; onSave: (d: EntryData) => void; onCancel: () => void
+export function EntryForm({ kind, initial, preset, onSave, onDelete, onClose }: {
+  kind: FormKind; initial?: Entry; preset?: string; onSave: (d: EntryData) => void; onDelete?: () => void; onClose: () => void
 }) {
   const v = (initial ?? {}) as Partial<Record<string, string | number>>
-  function submit(e: FormEvent<HTMLFormElement>) {
+  const list = kind === 'habit' ? HABITS : EXERCISES
+  const firstName = String((kind === 'habit' ? v.label : v.name) ?? preset ?? list[0])
+  const [state, setState] = useState({
+    note: String(v.note ?? ''), ml: String(v.ml ?? 250), bedTime: String(v.bedTime ?? '22:30'), wakeTime: String(v.wakeTime ?? '06:30'),
+    quality: String(v.quality ?? 'thuong'), choice: list.includes(firstName) ? firstName : OTHER,
+    custom: list.includes(firstName) ? '' : firstName, minutes: String(v.minutes ?? 30),
+    intensity: String(v.intensity ?? 'vua'), time: String(v.time ?? timeNow()),
+  })
+  const set = (patch: Partial<typeof state>) => setState((s) => ({ ...s, ...patch }))
+  const name = state.choice === OTHER ? state.custom.trim() : state.choice
+  const hasPhoto = initial?.kind === 'meal' && !!initial.photoId
+  const valid = {
+    meal: hasPhoto || !!state.note.trim(),
+    water: Number(state.ml) >= 1,
+    sleep: !!state.bedTime && !!state.wakeTime,
+    exercise: !!name && Number(state.minutes) >= 1,
+    habit: !!name && !!state.time,
+  }[kind]
+
+  function submit(e: FormEvent) {
     e.preventDefault()
-    const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
-    if (kind === 'meal') onSave({ kind, note: f.note, photoId: initial?.kind === 'meal' ? initial.photoId : undefined })
-    else if (kind === 'water') onSave({ kind, ml: Number(f.ml) })
-    else if (kind === 'sleep') onSave({ kind, bedTime: f.bedTime, wakeTime: f.wakeTime, quality: f.quality as 'tot' })
-    else if (kind === 'habit') onSave({ kind, label: f.label, time: f.time })
-    else onSave({ kind, name: f.name, minutes: Number(f.minutes), intensity: f.intensity as 'vua' })
+    if (!valid) return
+    if (kind === 'meal') onSave({ kind, note: state.note.trim(), photoId: initial?.kind === 'meal' ? initial.photoId : undefined })
+    else if (kind === 'water') onSave({ kind, ml: Number(state.ml) })
+    else if (kind === 'sleep') onSave({ kind, bedTime: state.bedTime, wakeTime: state.wakeTime, quality: state.quality as 'tot' })
+    else if (kind === 'habit') onSave({ kind, label: name, time: state.time })
+    else onSave({ kind, name, minutes: Number(state.minutes), intensity: state.intensity as 'vua' })
   }
-  const select = (name: string, labels: Record<string, string>, value: string) => (
-    <select name={name} defaultValue={value}>{Object.entries(labels).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-  )
+  const picker = (label: string) => <>
+    <Chips label={label} value={state.choice} options={[...list, OTHER]} onChange={(choice) => set({ choice })} />
+    {state.choice === OTHER && <input className="input field" aria-label="Tên việc" maxLength={80} placeholder="Tên việc" value={state.custom} onChange={(e) => set({ custom: e.target.value })} />}
+  </>
+
   return (
-    <form className="card brand" onSubmit={submit}>
-      <h2>{TITLES[kind]}</h2>
-      {kind === 'meal' && <label className="field">Ghi chú<textarea name="note" autoFocus required={!v.photoId} maxLength={500} defaultValue={v.note} placeholder="Ví dụ: 1 tô phở bò, ít bánh" /></label>}
-      {kind === 'water' && <label className="field">Lượng nước (ml)<input name="ml" type="number" inputMode="numeric" min={1} max={5000} required defaultValue={v.ml ?? 250} /></label>}
-      {kind === 'sleep' && <>
-        <div className="row">
-          <label className="field grow">Đi ngủ<input name="bedTime" type="time" required defaultValue={v.bedTime ?? '22:30'} /></label>
-          <label className="field grow">Thức dậy<input name="wakeTime" type="time" required defaultValue={v.wakeTime ?? '06:30'} /></label>
-        </div>
-        <label className="field">Chất lượng{select('quality', QUALITY_LABELS, String(v.quality ?? 'thuong'))}</label>
-      </>}
-      {kind === 'exercise' && <>
-        <label className="field">Hoạt động<input name="name" required maxLength={80} defaultValue={v.name ?? 'Đi bộ'} /></label>
-        <div className="row">
-          <label className="field grow">Số phút<input name="minutes" type="number" inputMode="numeric" min={1} max={1000} required defaultValue={v.minutes ?? 30} /></label>
-          <label className="field grow">Cường độ{select('intensity', INTENSITY_LABELS, String(v.intensity ?? 'vua'))}</label>
-        </div>
-      </>}
-      {kind === 'habit' && <div className="row">
-        <label className="field grow">Việc<input name="label" required maxLength={80} defaultValue={v.label ?? 'Tắm'} /></label>
-        <label className="field">Lúc<input name="time" type="time" required defaultValue={v.time ?? timeNow()} /></label>
-      </div>}
-      <div className="row">
-        <button className="primary grow">Lưu</button>
-        <button type="button" onClick={onCancel}>Hủy</button>
-      </div>
-    </form>
+    <Sheet title={TITLES[kind]} onClose={onClose}>
+      <form onSubmit={submit}>
+        {kind === 'meal' && <textarea className="input field" aria-label="Ghi chú món ăn" autoFocus rows={3} maxLength={500} value={state.note} placeholder="Ví dụ: 1 tô phở bò, ít bánh" onChange={(e) => set({ note: e.target.value })} />}
+        {kind === 'water' && <Stepper label="Nước" unit="ml" value={state.ml} step={50} min={50} max={5000} start={250} onChange={(ml) => set({ ml })} />}
+        {kind === 'sleep' && <>
+          <div className="times">
+            <TimeField label="Đi ngủ" value={state.bedTime} onChange={(bedTime) => set({ bedTime })} />
+            <TimeField label="Thức dậy" value={state.wakeTime} onChange={(wakeTime) => set({ wakeTime })} />
+          </div>
+          {state.bedTime && state.wakeTime && <p className="muted" style={{ textAlign: 'center' }}>Ngủ được <strong>{sleepHours(state.bedTime, state.wakeTime)} giờ</strong></p>}
+          <Segmented label="Chất lượng" value={state.quality} options={QUALITY_LABELS} onChange={(quality) => set({ quality })} />
+        </>}
+        {kind === 'exercise' && <>
+          {picker('Hoạt động')}
+          <Chips label="Số phút nhanh" value={state.minutes} options={[['15', '15 phút'], ['30', '30 phút'], ['45', '45 phút'], ['60', '60 phút']]} onChange={(minutes) => set({ minutes })} />
+          <Stepper label="Thời gian" unit="phút" value={state.minutes} step={5} min={5} max={1000} start={30} onChange={(minutes) => set({ minutes })} />
+          <Segmented label="Cường độ" value={state.intensity} options={INTENSITY_LABELS} onChange={(intensity) => set({ intensity })} />
+        </>}
+        {kind === 'habit' && <>
+          {picker('Việc')}
+          <div className="times"><TimeField label="Lúc" value={state.time} onChange={(time) => set({ time })} /></div>
+        </>}
+        <button className="btn primary block" disabled={!valid}>Lưu</button>
+        {onDelete && <button type="button" className="btn danger block" onClick={onDelete}>Xóa mục này</button>}
+      </form>
+    </Sheet>
   )
 }
