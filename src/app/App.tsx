@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-ro
 import type { InboxItem } from '../../shared/schema'
 import { PhotoButton } from '../components/capture'
 import { Icon, type IconName } from '../components/Icon'
+import { PhotoNoteHost } from '../components/PhotoNote'
 import { ConfirmHost } from '../components/ui'
 import { dayKey } from '../domain/day'
 import { fetchInbox } from '../exchange/inbox'
@@ -87,6 +88,7 @@ export function App() {
         <Tab to="/history" icon="chart" label="7 ngày" />
         <Tab to="/settings" icon="gear" label="Cài đặt" />
       </nav>
+      <PhotoNoteHost />
       <ConfirmHost />
     </>
   )

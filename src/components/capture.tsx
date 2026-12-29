@@ -3,6 +3,7 @@ import { dayKey } from '../domain/day'
 import type { DayKey } from '../domain/types'
 import { addEntry, entriesFor } from '../storage/db'
 import { compressImage } from '../storage/image'
+import { askNote } from './PhotoNote'
 import { ask } from './ui'
 
 export const MAX_PHOTOS = 12
@@ -23,8 +24,9 @@ export function PhotoButton({ userId, day, camera, className, label, onDone, chi
       if (photos >= MAX_PHOTOS) throw new Error(`Đã đủ ${MAX_PHOTOS} ảnh cho một ngày.`)
       const taken = new Date(file.lastModified)
       const at = dayKey(taken) === target ? `${String(taken.getHours()).padStart(2, '0')}:${String(taken.getMinutes()).padStart(2, '0')}` : undefined
-      await addEntry(userId, target, { kind: 'meal', note: '' }, await compressImage(file), at)
+      const entry = await addEntry(userId, target, { kind: 'meal', note: '' }, await compressImage(file), at)
       onDone?.()
+      askNote(entry)
     } catch (e) {
       const full = (e as Error).name === 'QuotaExceededError'
       await ask({ title: 'Chưa lưu được ảnh', body: full ? 'Bộ nhớ máy đã đầy.' : (e as Error).message, ok: 'Đã hiểu' })
