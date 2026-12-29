@@ -4,6 +4,7 @@ import { useAsync, useUser } from '../app/hooks'
 import { PhotoButton } from '../components/capture'
 import { EntryForm, type FormKind } from '../components/EntryForm'
 import { Icon, type IconName } from '../components/Icon'
+import { Intake } from '../components/Intake'
 import { Photo } from '../components/Photo'
 import { ask, Banner, Switch } from '../components/ui'
 import { dayKey, entryTime, formatDay, parseDay, sleepHours } from '../domain/day'
@@ -11,7 +12,7 @@ import { lastDays } from '../domain/weekly'
 import { INTENSITY_LABELS, QUALITY_LABELS } from '../domain/labels'
 import type { Entry, EntryData } from '../domain/types'
 import { addEntry, allEntries, deleteEntries, getDayMeta, setDayMeta, updateEntry } from '../storage/db'
-import { loadResults } from '../storage/local'
+import { loadChecks, loadProfile, loadResults } from '../storage/local'
 
 const ICONS: Record<FormKind, IconName> = { meal: 'pen', water: 'drop', sleep: 'moon', exercise: 'run', habit: 'clock' }
 
@@ -56,6 +57,8 @@ export function Today() {
   const others = entries.filter((e) => e.kind !== 'meal')
   const water = others.reduce((s, e) => s + (e.kind === 'water' ? e.ml : 0), 0)
   const analyzed = loadResults(uid)[day]
+  const check = loadChecks(uid)[day]
+  const unchecked = check ? meals.filter((m) => !check.analysis.meals.some((x) => x.entryId === m.id)).length : 0
 
   const save = (d: EntryData, when: { day: string; at?: string }) => run(async () => {
     if (form?.entry) await updateEntry({ ...form.entry, ...d, ...when } as Entry)
@@ -112,6 +115,24 @@ export function Today() {
         </PhotoButton>
         <button className="btn soft" onClick={() => setForm({ kind: 'meal' })}><Icon name="pen" />Ghi chữ</button>
       </div>
+
+      {check && (
+        <>
+          <h3>Tính đến {new Date(check.analyzedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}{unchecked > 0 ? ` · ${unchecked} món mới chưa tính` : ''}</h3>
+          <Intake result={check} profile={loadProfile(uid)!} />
+          {check.analysis.suggestions.length > 0 && (
+            <div className="card">
+              <div className="card-head"><h2>Cho phần còn lại của ngày</h2></div>
+              {check.analysis.suggestions.map((s, i) => <p key={i}><strong>{s.title}</strong><br />{s.detail}</p>)}
+            </div>
+          )}
+        </>
+      )}
+      {meals.length > 0 && (
+        <button className="btn block" onClick={() => navigate(`/export/${day}?quick=1`)}>
+          <Icon name="alert" />{check ? 'Kiểm tra lại lượng đã nạp' : 'Kiểm tra lượng đã nạp'}
+        </button>
+      )}
 
       <div className="card">
         <div className="card-head">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useUser } from '../app/hooks'
 import { Icon } from '../components/Icon'
 import { Banner } from '../components/ui'
@@ -17,6 +17,7 @@ const Num = ({ n, done }: { n: number; done?: boolean }) => (
 export function ExportScreen() {
   const { user } = useUser()
   const { day = '' } = useParams()
+  const quick = useSearchParams()[0].has('quick')
   const navigate = useNavigate()
   const [data, setData] = useState<Prepared & { urls: string[] }>()
   const [error, setError] = useState('')
@@ -30,12 +31,12 @@ export function ExportScreen() {
     let alive = true
     let urls: string[] = []
     setError('')
-    prepareExport(user!.id, user!.name, day).then((p) => {
+    prepareExport(user!.id, user!.name, day, quick).then((p) => {
       urls = p.files.map((f) => URL.createObjectURL(f))
       if (alive) setData({ ...p, urls })
     }, (e: Error) => alive && setError(e.message))
     return () => { alive = false; urls.forEach((u) => URL.revokeObjectURL(u)) }
-  }, [user!.id, day, attempt])
+  }, [user!.id, day, quick, attempt])
 
   if (error) return <><Banner tone="error">{error}</Banner><button className="btn primary block" onClick={() => setAttempt((n) => n + 1)}>Thử lại</button></>
   if (!data) return <div className="card">Đang chuẩn bị…</div>
@@ -63,7 +64,7 @@ export function ExportScreen() {
   return (
     <>
       <button className="back" onClick={() => navigate('/')}><Icon name="back" />Hôm nay</button>
-      <h1>Gửi cho Claude</h1>
+      <h1>{quick ? 'Kiểm tra giữa ngày' : 'Gửi cho Claude'}</h1>
       <p className="muted">{formatDay(day)} · lời nhắc có hồ sơ sức khỏe của {user!.name}.</p>
       {problem && <Banner tone="error">{problem}</Banner>}
 

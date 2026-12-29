@@ -21,6 +21,11 @@ export const detailsSchema = z.object({
   focusNotes: z.array(z.object({ topic: z.string().min(1).max(80), text })).max(8),
 })
 
+export const intakeSchema = z.object({
+  sugarG: range(1000), sodiumMg: range(30000), satFatG: range(400), caffeineMg: range(3000),
+  sources: z.array(z.object({ nutrient: z.enum(['sugar', 'sodium', 'satFat', 'caffeine']), food: z.string().min(1).max(120) })).max(16),
+})
+
 export const analysisSchema = z.object({
   meals: z.array(z.object({
     entryId: z.string().min(1).max(40),
@@ -47,6 +52,7 @@ export const analysisSchema = z.object({
   eatingDisorderSignals: z.boolean(),
   seeProfessional: z.string().max(600).nullable(),
   details: detailsSchema.optional(),
+  intake: intakeSchema.optional(),
 })
 
 export const saveShape = {

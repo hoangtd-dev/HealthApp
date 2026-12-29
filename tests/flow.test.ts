@@ -5,8 +5,9 @@ import { buildResult, commitResult, parsePasted } from '../src/exchange/import'
 import { buildPrompt } from '../src/exchange/prompt'
 import { buildBackup, parseBackup, restoreBackup } from '../src/storage/backup'
 import { addEntry, allPhotos, clearDb, entriesFor, updateEntry } from '../src/storage/db'
-import { addUser, clearLocal, loadDevice, loadExports, loadProfile, loadResults, saveExports, saveProfile } from '../src/storage/local'
-import type { Profile } from '../src/domain/types'
+import { addUser, clearLocal, loadChecks, loadDevice, loadExports, loadProfile, loadResults, saveExports, saveProfile } from '../src/storage/local'
+import { assess, dailyLimits, weeklyExcess } from '../src/domain/limits'
+import type { DayResult, Profile } from '../src/domain/types'
 
 const data = new Map<string, string>()
 let full = false
@@ -157,5 +158,48 @@ describe('giờ tùy chỉnh và thông tin chuyên sâu', () => {
     await new Promise((r) => setTimeout(r, 5))
     await updateEntry({ ...water, at: '09:00' })
     expect((await buildResult(payload)).result.totals.waterMl).toBe(0)
+  })
+})
+
+describe('cảnh báo lượng nạp và kiểm tra giữa ngày', () => {
+  it('mức tham khảo theo hồ sơ', () => {
+    const limit = (p: Profile, key: string) => dailyLimits(p).find((l) => l.key === key)?.limit
+    expect(limit(profile, 'sodiumMg')).toBe(2000)
+    expect(limit({ ...profile, conditions: ['cao huyết áp'] }, 'sodiumMg')).toBe(1500)
+    expect(limit({ ...profile, conditions: ['tiểu đường'] }, 'sugarG')!).toBeLessThan(limit(profile, 'sugarG')!)
+    expect(limit({ ...profile, pregnancy: 'mang_thai' }, 'caffeineMg')).toBe(200)
+    expect(limit({ ...profile, age: 15, weightKg: 50 }, 'caffeineMg')).toBe(150)
+    expect(limit({ ...profile, age: 15 }, 'sugarG')).toBeUndefined()
+    expect(dailyLimits({ ...profile, eatingDisorderHistory: true })).toEqual([])
+  })
+  it('báo vượt và tổng hợp theo tuần', () => {
+    const list = assess(fakeAnalysis(['a']), profile)
+    expect(list.find((a) => a.key === 'sodiumMg')).toMatchObject({ status: 'over', sources: ['nước phở', 'thịt kho'] })
+    expect(list.find((a) => a.key === 'caffeineMg')?.status).toBe('ok')
+    const day = { analysis: fakeAnalysis(['a']) } as DayResult
+    expect(weeklyExcess([day, day], profile)[0]).toMatchObject({ key: 'sodiumMg', days: 2 })
+  })
+  it('kiểm tra giữa ngày giữ nguyên ảnh, phân tích cuối ngày mới xóa', async () => {
+    const { mom, record, payload } = await setup()
+    saveExports(mom.id, [{ ...record, quick: true }])
+    const quick = await buildResult(payload)
+    expect(quick.result.completeness).toBe('chua_du')
+    await commitResult(quick)
+    expect(await allPhotos(mom.id)).toHaveLength(1)
+    expect(await entriesFor(mom.id, DAY)).toHaveLength(2)
+    expect(loadResults(mom.id)).toEqual({})
+    expect(loadChecks(mom.id)[DAY]).toBeDefined()
+
+    saveExports(mom.id, [{ ...record, exportId: 'full01', createdAt: new Date().toISOString() }])
+    await commitResult(await buildResult({ ...payload, exportId: 'full01' }))
+    expect(await allPhotos(mom.id)).toHaveLength(0)
+    expect(loadResults(mom.id)[DAY].totals.waterMl).toBe(500) // không bị cộng hai lần
+    expect(loadChecks(mom.id)[DAY]).toBeUndefined()
+  })
+  it('sao lưu giữ cờ kiểm tra giữa ngày', async () => {
+    const { mom, record } = await setup()
+    saveExports(mom.id, [{ ...record, quick: true }])
+    await restoreBackup(parseBackup(JSON.stringify(await buildBackup())))
+    expect(loadExports(mom.id)[0].quick).toBe(true)
   })
 })

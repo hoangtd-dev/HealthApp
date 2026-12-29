@@ -23,7 +23,7 @@ async function stamp(blob: Blob, label: string): Promise<Blob> {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không xử lý được ảnh'))), 'image/jpeg', 0.85))
 }
 
-export async function prepareExport(userId: string, name: string, day: DayKey) {
+export async function prepareExport(userId: string, name: string, day: DayKey, quick = false) {
   const profile = loadProfile(userId)
   if (!profile) throw new Error('Chưa có hồ sơ.')
   const entries: Entry[] = (await entriesFor(userId, day)).sort((a, b) => entryTime(a).localeCompare(entryTime(b)))
@@ -36,10 +36,10 @@ export async function prepareExport(userId: string, name: string, day: DayKey) {
     files.push(new File([await stamp(photo.blob, `Ảnh ${n}`)], `anh-${n}.jpg`, { type: 'image/jpeg' }))
   }
   const record: ExportRecord = {
-    exportId: randomHex(5), userId, day, entryIds: entries.map((e) => e.id), createdAt: new Date().toISOString(),
+    exportId: randomHex(5), userId, day, entryIds: entries.map((e) => e.id), createdAt: new Date().toISOString(), ...(quick ? { quick } : {}),
   }
   const prompt = buildPrompt({
-    name, exportId: record.exportId, day, profile, routine: loadRoutine(userId), entries,
+    name, exportId: record.exportId, day, quick, profile, routine: loadRoutine(userId), entries,
     loggedAll: (await getDayMeta(userId, day))?.loggedAllMeals ?? false, results: loadResults(userId),
   })
   return { record, prompt, files, entryCount: entries.length }

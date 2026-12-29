@@ -3,7 +3,7 @@ import { addDays, sleepHours } from '../domain/day'
 import { applyRoutine, applySafety } from '../domain/safety'
 import type { DayResult, ExportRecord, FoodGroup, Totals, User } from '../domain/types'
 import { deleteEntries, entriesFor, getDayMeta } from '../storage/db'
-import { loadDevice, loadExports, loadProfile, loadResults, loadRoutine, saveExports, saveResults } from '../storage/local'
+import { loadChecks, saveChecks, loadDevice, loadExports, loadProfile, loadResults, loadRoutine, saveExports, saveResults } from '../storage/local'
 import { activityLine } from './prompt'
 
 /** Đọc JSON người dùng dán vào, kể cả khi còn kèm ``` hoặc lời dẫn. */
@@ -49,7 +49,7 @@ export async function buildResult(payload: SavePayload) {
   if (missing.length) throw new Error(`Kết quả bỏ sót ${missing.length} món. Hãy bảo Claude phân tích đủ các món.`)
 
   const loggedAll = (await getDayMeta(user.id, record.day))?.loggedAllMeals ?? false
-  const completeness = loggedAll && payload.analysis.dayLooksComplete ? 'du' : 'chua_du'
+  const completeness = !record.quick && loggedAll && payload.analysis.dayLooksComplete ? 'du' : 'chua_du'
   const details = payload.analysis.details && {
     ...payload.analysis.details,
     mealBreakdown: payload.analysis.details.mealBreakdown.filter((m) => sent.includes(m.entryId)),
@@ -82,6 +82,12 @@ export async function buildResult(payload: SavePayload) {
 
 /** Lưu kết quả, xác nhận đã ghi, rồi mới xóa ảnh và mục chờ. */
 export async function commitResult({ user, record, result }: Awaited<ReturnType<typeof buildResult>>) {
+  if (record.quick) {
+    // Kiểm tra giữa ngày: chỉ lưu để xem, giữ nguyên ảnh và mục chờ.
+    saveChecks(user.id, { [record.day]: result })
+    saveExports(user.id, loadExports(user.id).filter((e) => e.exportId !== record.exportId))
+    return [record.exportId]
+  }
   // saveResults ném lỗi nếu đọc lại không khớp, khi đó không có gì bị xóa.
   saveResults(user.id, { ...loadResults(user.id), [record.day]: result })
   const exportedAt = record.createdAt
@@ -90,5 +96,7 @@ export async function commitResult({ user, record, result }: Awaited<ReturnType<
   await deleteEntries(entries.filter((e) => record.entryIds.includes(e.id) && e.updatedAt <= exportedAt).map((e) => e.id))
   const done = loadExports(user.id).filter((e) => e.day === record.day).map((e) => e.exportId)
   saveExports(user.id, loadExports(user.id).filter((e) => e.day !== record.day))
+  const { [record.day]: _, ...checks } = loadChecks(user.id)
+  saveChecks(user.id, checks)
   return done // các lần xuất đã xong, để dọn hộp thư
 }

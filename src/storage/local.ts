@@ -56,8 +56,12 @@ export const saveResults = (uid: string, r: Record<DayKey, DayResult>) => write(
 export const loadExports = (uid: string) => read<ExportRecord[]>(`u.${uid}.exports`, [])
 export const saveExports = (uid: string, e: ExportRecord[]) => write(`u.${uid}.exports`, e)
 
+/** Kết quả kiểm tra giữa ngày, bị thay bằng kết quả cuối ngày. */
+export const loadChecks = (uid: string) => read<Record<DayKey, DayResult>>(`u.${uid}.checks`, {})
+export const saveChecks = (uid: string, r: Record<DayKey, DayResult>) => write(`u.${uid}.checks`, r)
+
 export function removeUserData(uid: string) {
-  for (const name of ['profile', 'routine', 'results', 'exports']) localStorage.removeItem(`${prefix()}u.${uid}.${name}`)
+  for (const name of ['profile', 'routine', 'results', 'exports', 'checks']) localStorage.removeItem(`${prefix()}u.${uid}.${name}`)
   notify()
 }
 

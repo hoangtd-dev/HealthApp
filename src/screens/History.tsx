@@ -5,6 +5,7 @@ import { Icon } from '../components/Icon'
 import { Banner, Empty } from '../components/ui'
 import { dayKey, formatDay, parseDay } from '../domain/day'
 import { FOOD_LABELS } from '../domain/labels'
+import { weeklyExcess } from '../domain/limits'
 import type { DayResult } from '../domain/types'
 import { lastDays, weeklyReminders } from '../domain/weekly'
 import { loadResults } from '../storage/local'
@@ -43,6 +44,7 @@ export function History() {
   const results = loadResults(user!.id)
   const days = lastDays(dayKey())
   const have = days.map((d) => results[d]).filter((r): r is DayResult => !!r)
+  const excess = weeklyExcess(have, profile!)
   const { completeDays, reminders } = weeklyReminders(results, dayKey(), profile!)
   const counts = Object.entries(FOOD_LABELS).map(([g, label]) => ({ label, n: have.filter((r) => r.foodGroups.includes(g as never)).length }))
 
@@ -54,6 +56,18 @@ export function History() {
     <>
       <h1>7 ngày qua</h1>
       {reminders.map((r) => <Banner tone="warn" key={r}>{r}</Banner>)}
+      {excess.length > 0 && (
+        <div className="card">
+          <div className="card-head"><span className="badge warn"><Icon name="alert" /></span><h2>Nên hạn chế</h2></div>
+          {excess.map((e) => (
+            <p key={e.key}>
+              <strong>{e.label}</strong>: vượt mức {e.days} ngày<br />
+              {e.sources.length > 0 && <span className="muted">Thường từ: {e.sources.join(', ')}<br /></span>}
+              {e.tip}
+            </p>
+          ))}
+        </div>
+      )}
       <Chart title="Năng lượng ước tính" unit="kcal" days={days} value={kcal} />
       <Chart title="Nước" unit="ml" tone="water" days={days} value={(d) => results[d]?.totals.waterMl ?? null} />
       <Chart title="Giấc ngủ" unit="giờ" days={days} value={(d) => results[d]?.totals.sleepHours ?? null} />

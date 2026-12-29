@@ -14,6 +14,10 @@ export function fakeAnalysis(mealIds: string[]): SavePayload['analysis'] {
     ],
     supplements: [],
     routine: [{ time: '06:30', activity: 'Thức dậy', reason: null, changed: false }, { time: '22:15', activity: 'Đi ngủ', reason: 'Ngủ sớm hơn 15 phút.', changed: true }],
+    intake: {
+      sugarG: { min: 20, max: 35 }, sodiumMg: { min: 2600, max: 3400 }, satFatG: { min: 14, max: 22 }, caffeineMg: { min: 0, max: 0 },
+      sources: [{ nutrient: 'sodium', food: 'nước phở' }, { nutrient: 'sodium', food: 'thịt kho' }],
+    },
     eatingDisorderSignals: false,
     seeProfessional: null,
   }

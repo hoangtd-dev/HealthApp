@@ -66,7 +66,7 @@ export const backupSchema = z.object({
     id, name: z.string().max(60),
     profile: profile.nullable(), routine: routine.nullable(),
     results: z.record(dayKey, result),
-    exports: z.array(z.object({ exportId: id, userId: id, day: dayKey, entryIds: z.array(z.string()), createdAt: z.string() })),
+    exports: z.array(z.object({ exportId: id, userId: id, day: dayKey, entryIds: z.array(z.string()), createdAt: z.string(), quick: z.boolean().optional() })),
     entries: z.array(entry),
     days: z.array(z.object({ userId: id, day: dayKey, loggedAllMeals: z.boolean() })),
     photos: z.array(z.object({ id, userId: id, width: z.number(), height: z.number(), type: z.string(), data: z.string() })),

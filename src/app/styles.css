@@ -195,3 +195,15 @@ details summary { font-weight:650; min-height:32px; cursor:pointer; }
 .sheet .chips.scroll { margin:0 -18px 12px; padding:2px 18px; }
 .sheet .chips.scroll .chip { background:var(--bg); box-shadow:none; }
 .sheet .chips.scroll .chip[aria-checked=true] { background:var(--brand-soft); color:var(--brand-dark); }
+
+.meter { margin-bottom:16px; }
+.meter-head { display:flex; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.meter-status { display:inline-flex; align-items:center; gap:4px; font-size:.85rem; font-weight:700; color:var(--brand-dark); }
+.meter.near .meter-status { color:var(--warn); }
+.meter.over .meter-status { color:var(--bad); }
+.meter-track { position:relative; height:10px; border-radius:9px; background:var(--bg); margin-bottom:5px; }
+.meter-fill { display:block; height:100%; border-radius:9px; background:var(--brand); }
+.meter.near .meter-fill { background:#c98a00; }
+.meter.over .meter-fill { background:var(--bad); }
+.meter-limit { position:absolute; top:-3px; width:3px; height:16px; border-radius:2px; background:var(--ink); }
+.meter-tip { margin-top:4px; font-size:.92rem; }

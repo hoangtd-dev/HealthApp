@@ -77,6 +77,7 @@ export interface ExportRecord {
   day: DayKey
   entryIds: string[]
   createdAt: string
+  quick?: boolean // kiểm tra giữa ngày: không xóa ảnh
 }
 
 export interface Totals { waterMl: number; sleepHours: number | null; exerciseMin: number }

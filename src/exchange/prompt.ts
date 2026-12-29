@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { saveSchema } from '../../shared/schema'
 import { addDays, entryTime, isWeekend, sleepHours } from '../domain/day'
 import { ACTIVITY_LABELS, FOOD_LABELS, GOAL_LABELS, INTENSITY_LABELS, PREGNANCY_LABELS, QUALITY_LABELS, ROUTINE_DAYS } from '../domain/labels'
+import { assess, dailyLimits } from '../domain/limits'
 import { protectedReasons } from '../domain/safety'
 import { detailLines } from './detail'
 import type { DayKey, DayResult, Entry, Profile, Routine } from '../domain/types'
@@ -21,6 +22,7 @@ export function activityLine(e: Entry): string | null {
 export interface PromptInput {
   name: string
   exportId: string
+  quick?: boolean
   day: DayKey
   profile: Profile
   routine: Routine | null
@@ -32,7 +34,7 @@ export interface PromptInput {
 const list = (items: string[]) => (items.length ? items.join(', ') : 'không')
 
 export function buildPrompt(input: PromptInput): string {
-  const { name, exportId, day, profile: p, routine, entries, loggedAll, results } = input
+  const { name, exportId, quick, day, profile: p, routine, entries, loggedAll, results } = input
   const previous = results[day]
   let photo = 0
   const meals = [
@@ -47,7 +49,7 @@ export function buildPrompt(input: PromptInput): string {
     const r = results[d]
     if (!r) return []
     const t = r.totals
-    return [`- ${d} (${r.completeness === 'du' ? 'ghi đủ' : 'ghi chưa đủ'}): ~${r.analysis.estimate.kcal.min}-${r.analysis.estimate.kcal.max} kcal; nhóm: ${r.foodGroups.map((g) => FOOD_LABELS[g]).join(', ') || 'không rõ'}; nước ${t.waterMl} ml; ngủ ${t.sleepHours ?? '?'} giờ; vận động ${t.exerciseMin} phút`]
+    return [`- ${d} (${r.completeness === 'du' ? 'ghi đủ' : 'ghi chưa đủ'}): ~${r.analysis.estimate.kcal.min}-${r.analysis.estimate.kcal.max} kcal; nhóm: ${r.foodGroups.map((g) => FOOD_LABELS[g]).join(', ') || 'không rõ'}; nước ${t.waterMl} ml; ngủ ${t.sleepHours ?? '?'} giờ; vận động ${t.exerciseMin} phút${assess(r.analysis, p).filter((a) => a.status === 'over').map((a) => `; VƯỢT ${a.label}`).join('')}`]
   })
 
   const tomorrow = addDays(day, 1)
@@ -89,11 +91,16 @@ ${weekly.length ? `\nNhắc theo tuần: ${weekly.join(' ')}` : ''}
 ${habits.join('\n') || '- (chưa khai báo)'}
 ${routine?.note.trim() ? `Ghi chú thói quen: ${routine.note.trim()}` : ''}
 
+## Lượng nạp vào và mức tham khảo mỗi ngày
+${dailyLimits(p).map((l) => `- ${l.label}: tối đa ${l.limit} ${l.unit}`).join('\n') || '- Không đặt mức bằng con số cho người này.'}
+${quick ? `ĐÂY LÀ KIỂM TRA GIỮA NGÀY: ngày chưa kết thúc. Đặt dayLooksComplete=false; "suggestions" là cho phần CÒN LẠI của hôm nay, giúp không vượt mức.\n` : ''}
 ## Quy tắc bắt buộc
 - Mọi số liệu là ước lượng, ghi dạng khoảng min-max. Không chẩn đoán bệnh.
 - Nếu ngày ghi chưa đủ thì không kết luận thiếu chất (không dùng type "thieu").
 - Không gợi ý món người dùng dị ứng hoặc không thích; đưa món thay thế. Ghi đủ thành phần vào "ingredients".
-- Đưa 2 đến 3 gợi ý cho ngày mai.
+- Đưa 2 đến 3 gợi ý ${quick ? 'cho phần còn lại của hôm nay' : 'cho ngày mai'}.
+- Luôn điền "intake" (kể cả khi trả lời ngắn): tổng đã ăn uống trong ngày gồm đường thêm/đường tự do (sugarG), natri (sodiumMg, tính cả nước dùng, nước chấm), béo bão hòa (satFatG), caffeine (caffeineMg); "sources" ghi món đóng góp chính cho từng chất.
+- Nếu chất nào có khả năng vượt mức, một gợi ý phải nói cụ thể cách hạn chế ở những lần sau.
 - "routine" là lịch gợi ý cho ngày mai dựa trên thói quen: giữ nguyên mục cố định, chỉ đổi 1-3 điểm nhỏ, mỗi điểm đổi đặt changed=true và nêu lý do.
 - "supplements" thường để rỗng. Nếu gợi ý thì thận trọng, xét bệnh nền, thuốc, thai kỳ và khuyên hỏi bác sĩ/dược sĩ.
 - Nếu ghi chú có dấu hiệu rối loạn ăn uống, đặt eatingDisorderSignals=true, nói nhẹ nhàng và khuyên gặp chuyên gia.

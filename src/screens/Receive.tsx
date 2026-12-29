@@ -7,7 +7,7 @@ import { ask, Banner, Empty } from '../components/ui'
 import { formatDay } from '../domain/day'
 import { removeFromInbox } from '../exchange/inbox'
 import { buildResult, commitResult, findExport, parsePasted } from '../exchange/import'
-import { loadDevice, saveDevice } from '../storage/local'
+import { loadDevice, loadProfile, saveDevice } from '../storage/local'
 
 type Preview = Awaited<ReturnType<typeof buildResult>>
 
@@ -38,7 +38,7 @@ export function Receive({ inbox, refresh }: { inbox: { items: InboxItem[]; error
       if (done.length) await removeFromInbox(done)
     } catch { /* bỏ qua: dữ liệu đã lưu an toàn */ }
     await refresh()
-    navigate(`/result/${preview!.record.day}`)
+    navigate(preview!.record.quick ? '/' : `/result/${preview!.record.day}`)
   })
 
   async function paste() {
@@ -55,10 +55,10 @@ export function Receive({ inbox, refresh }: { inbox: { items: InboxItem[]; error
     return (
       <>
         <button className="back" disabled={busy} onClick={() => setPreview(undefined)}><Icon name="back" />Chưa lưu</button>
-        <h1>Xem trước</h1>
-        <p className="muted">{preview.user.name} · {formatDay(preview.record.day)}. Bấm Lưu thì ảnh đang chờ của ngày này mới được xóa.</p>
+        <h1>{preview.record.quick ? 'Kiểm tra giữa ngày' : 'Xem trước'}</h1>
+        <p className="muted">{preview.user.name} · {formatDay(preview.record.day)}. {preview.record.quick ? 'Lưu để xem ở Hôm nay. Ảnh được giữ lại để phân tích cuối ngày.' : 'Bấm Lưu thì ảnh đang chờ của ngày này mới được xóa.'}</p>
         {error && <Banner tone="error">{error}</Banner>}
-        <ResultView result={preview.result} />
+        <ResultView result={preview.result} profile={loadProfile(preview.user.id)!} quick={preview.record.quick} />
         <button className="btn primary block" disabled={busy} onClick={() => void save()}><Icon name="check" />Lưu kết quả</button>
       </>
     )
