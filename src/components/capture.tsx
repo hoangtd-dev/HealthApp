@@ -4,8 +4,7 @@ import type { DayKey } from '../domain/types'
 import { addEntry, entriesFor } from '../storage/db'
 import { compressImage } from '../storage/image'
 import { askNote } from './PhotoNote'
-import { Icon } from './Icon'
-import { ask, Sheet } from './ui'
+import { ask } from './ui'
 
 export const MAX_PHOTOS = 12
 
@@ -40,28 +39,5 @@ export function PhotoButton({ userId, day, camera, className, label, onDone, chi
       <input className="sr-only" type="file" accept="image/*" capture={camera ? 'environment' : undefined}
         aria-label={label} disabled={busy} onChange={pick} />
     </label>
-  )
-}
-
-/** Một nút, cho chọn: chụp bằng máy ảnh hoặc lấy ảnh trong thư viện. */
-export function PhotoChooser({ userId, day, className, label, onDone, children }: {
-  userId: string; day: () => DayKey; className: string; label: string; onDone?: () => void; children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const done = () => { setOpen(false); onDone?.() }
-  return (
-    <>
-      <button type="button" className={className} aria-label={label} onClick={() => setOpen(true)}>{children}</button>
-      {open && (
-        <Sheet title="Thêm ảnh món ăn" onClose={() => setOpen(false)}>
-          <PhotoButton userId={userId} day={day} camera className="btn primary block" label="Chụp ảnh mới" onDone={done}>
-            <Icon name="camera" />Chụp ảnh
-          </PhotoButton>
-          <PhotoButton userId={userId} day={day} camera={false} className="btn block" label="Tải ảnh từ thư viện" onDone={done}>
-            <Icon name="image" />Chọn từ thư viện
-          </PhotoButton>
-        </Sheet>
-      )}
-    </>
   )
 }
